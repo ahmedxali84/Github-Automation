@@ -1,0 +1,22 @@
+# Secrets – GitHub token and Groq API key live here
+.env
+
+# Run logs from the GUI, action log and scheduler log
+logs/
+
+# Local data: scheduled jobs and generated reports
+jobs.json
+reports/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Build / install artefacts and virtual envs
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+*.spec
+deliverables/

@@ -1,0 +1,161 @@
+"""The gitauto prompt with a scripted LLM, real git and the fake GitHub."""
+import json
+from types import SimpleNamespace
+
+import groq
+import httpx
+import pytest
+
+from src import chat, github_auth, here
+from tests.test_here import bare, project, published, sh  # noqa: F401 – project is a fixture
+
+
+def says(text):
+    return SimpleNamespace(content=text, tool_calls=None)
+
+
+def calls(name, /, **args):
+    function = SimpleNamespace(name=name, arguments=json.dumps(args))
+    return SimpleNamespace(content=None, tool_calls=[SimpleNamespace(id="c1", function=function)])
+
+
+def scripted(*replies):
+    left = list(replies)
+    return chat.Chat(ask_llm=lambda messages, tools: left.pop(0))
+
+
+def tool_results(session):
+    return [m["content"] for m in session.history if m["role"] == "tool"]
+
+
+@pytest.fixture
+def answer(monkeypatch):
+    def set_answers(*answers):
+        left = iter(answers)
+        monkeypatch.setattr("builtins.input", lambda _="": next(left))
+    set_answers()  # any unexpected question fails the test
+    return set_answers
+
+
+async def test_push_then_invite_in_one_request(project, github, answer, capsys):  # noqa: F811
+    remote = bare(project, "app")
+    answer("y", "y")
+    session = scripted(calls("push", message="first", name="app"), calls("invite", usernames=["ali"]), says("Ho gaya."))
+    assert await session.handle("push karo aur ali ko add karo")
+    assert github.repos["app"].private and sh(remote, "log", "--format=%s", "main") == "first"
+    assert "Invited ali" in tool_results(session)[1]
+    assert "Ho gaya." in capsys.readouterr().out
+
+
+async def test_declined_change_does_nothing(project, github, answer):  # noqa: F811
+    answer("n")
+    session = scripted(calls("push", message="x"), says("ok"))
+    await session.handle("push")
+    assert github.repos == {} and not (project / ".git").exists()
+    assert "DECLINED" in tool_results(session)[0]
+
+
+async def test_destructive_needs_typed_yes_even_if_the_llm_confirms(project, github, answer):  # noqa: F811
+    await published(project)
+    answer("y")
+    session = scripted(calls("github", command="delete_repo", args={"confirm": True, "yes": True}), says("ok"))
+    await session.handle("delete it")
+    assert "app" in github.repos
+    answer("YES")
+    session = scripted(calls("github", command="delete_repo"), says("ok"))
+    await session.handle("delete it")
+    assert "app" not in github.repos
+
+
+async def test_reads_run_without_asking_and_errors_reach_the_llm(project, github, answer):  # noqa: F811
+    await published(project)
+    session = scripted(calls("github", command="list_issues"), calls("github", command="get_issue", args={}),
+                       calls("nope"), calls("status"), calls("team", bad=1), says("ok"))
+    assert await session.handle("issues?")
+    results = tool_results(session)
+    assert results[0] == "[]" and "number" in results[1] and "unknown tool" in results[2]
+    assert "Remote: https://github.com/me/app" in results[3] and results[4].startswith("ERROR")
+
+
+async def test_account_question_only_reads(project, github, answer):  # noqa: F811
+    session = scripted(calls("account"), says("ok"))
+    assert await session.handle("kis github se connect ho?")
+    result = tool_results(session)[0]
+    assert "as: me" in result and "no GitHub repository yet" in result
+    assert github.repos == {} and not (project / ".git").exists()
+
+
+async def test_secrets_never_reach_the_llm(project, github, answer, monkeypatch, tmp_path):  # noqa: F811
+    await published(project)
+    (project / ".env").write_text("KEY=hunter2")
+    (project / "server.key").write_text("hunter2")
+    sh(project, "add", "-f", "server.key")
+    (tmp_path / "outside.txt").write_text("hunter2")
+    monkeypatch.setattr("getpass.getpass", lambda _: "hunter2")
+    answer("y")
+    session = scripted(
+        calls("read_local_file", path=".env"), calls("read_local_file", path="../outside.txt"),
+        calls("read_local_file", path=".git/config"), calls("diff"),
+        calls("github", command="set_repo_secret", args={"name": "TOKEN", "value": "made up"}),
+        calls("read_local_file", path="app.py"), says("ok"))
+    await session.handle("read everything")
+    assert "hunter2" not in json.dumps(session.history)
+    assert "print(1)" in tool_results(session)[-1]
+    assert "TOKEN" in github.repos["app"].secrets
+
+
+async def test_clone_moves_the_session_into_the_project(project, github, answer, monkeypatch, tmp_path):  # noqa: F811
+    await published(project)
+    answer("y")
+    session = scripted(calls("clone", repo="me/app"), says("ok"))
+    await session.handle("clone")
+    folder = here.current_folder()
+    assert folder.root == (project / "app").resolve() and folder.repo == "app"
+
+
+async def test_history_stays_small_and_starts_with_a_request(project, github):  # noqa: F811
+    session = scripted()
+    for i in range(30):
+        session.history += [{"role": "user", "content": f"q{i}"},
+                            {"role": "tool", "tool_call_id": "c", "content": "x" * 3000}]
+    messages = session._messages()
+    assert messages[0]["role"] == "system" and messages[1]["role"] == "user"
+    assert len(json.dumps(messages[1:])) < chat.MAX_HISTORY_CHARS + 500
+    # Fixed part of every call: must leave room in Groq's 8,000 tokens a minute (about 4 characters each)
+    assert len(messages[0]["content"]) + len(json.dumps(chat.TOOLS)) < 12_000
+
+
+async def test_llm_errors_are_explained(project, github, capsys):  # noqa: F811
+    def bad_key(messages, tools):
+        response = httpx.Response(401, request=httpx.Request("POST", "https://x"))
+        raise groq.AuthenticationError("no", response=response, body=None)
+
+    session = chat.Chat(ask_llm=bad_key)
+    assert not await session.handle("hi")
+    assert "/key" in capsys.readouterr().out and session.history == []
+
+
+async def test_prompt_asks_for_the_key_once(project, github, answer, monkeypatch, capsys):  # noqa: F811
+    monkeypatch.setattr("getpass.getpass", lambda _: "wrong")
+    await chat.interactive()
+    assert "gitauto menu" in capsys.readouterr().out
+    monkeypatch.setattr("getpass.getpass", lambda _: "gsk_test")
+    answer("/help", "/exit")
+    await chat.interactive()
+    assert github_auth._setting("GROQ_API_KEY") == "gsk_test"
+
+
+async def test_words_go_to_the_ai_and_commands_do_not(project, github, monkeypatch, capsys):  # noqa: F811
+    seen = []
+
+    async def fake(text):
+        seen.append(text)
+
+    monkeypatch.setattr(chat, "one_request", fake)
+    await here.dispatch(["is folder ko push karo"])
+    await here.dispatch(["ali", "ko", "invite", "karo"])
+    await here.dispatch(["status"])
+    with pytest.raises(SystemExit):
+        await here.dispatch(["psuh"])
+    assert seen == ["is folder ko push karo", "ali ko invite karo"]
+    assert here.LOCAL_COMMANDS == set(here.build_parser()._subparsers._group_actions[0].choices)
