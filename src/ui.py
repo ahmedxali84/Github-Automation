@@ -10,7 +10,7 @@ import sys
 from pathlib import PurePath
 from typing import Any, Dict, Iterator, List, Optional
 
-from rich.box import ROUNDED
+from rich.box import ROUNDED, SIMPLE_HEAD
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.padding import Padding
@@ -53,7 +53,7 @@ def header(folder: str, repo: str, account: str, model: str) -> None:
     console.print()
     console.print(Padding(Text(LOGO if fits else "G I T A U T O", style=f"bold {ACCENT}", no_wrap=True), (0, 0, 1, 2)))
     console.print(Panel(rows, box=ROUNDED, border_style=ACCENT, padding=(0, 2), expand=False))
-    console.print(Text("  Type what you want in your own words.  /help for examples", style="dim"))
+    console.print(Text("  Type what you want, or / for commands.  /help for examples", style="dim"))
 
 
 def info(text: str) -> None:
@@ -82,12 +82,12 @@ def tool(name: str, detail: str = "") -> None:
     console.print(line)
 
 
-def result(text: str, style: str = "dim") -> None:
+def result(text: str, style: str = "dim", limit: int = MAX_LINES) -> None:
     """What a tool did, indented under its line."""
     lines = [_ICONS.sub("", line).rstrip() for line in text.splitlines()]
     lines = [line for line in lines if line]
-    if len(lines) > MAX_LINES:
-        lines = lines[:MAX_LINES] + [f"... {len(lines) - MAX_LINES} more lines"]
+    if len(lines) > limit:
+        lines = lines[:limit] + [f"... {len(lines) - limit} more lines"]
     grid = Table.grid(padding=(0, 1))
     grid.add_column(width=3)
     grid.add_column(overflow="fold")
@@ -95,6 +95,56 @@ def result(text: str, style: str = "dim") -> None:
         grid.add_row(Text("  └" if i == 0 else "", style="dim"), Text(line, style=style))
     if lines:
         console.print(grid)
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, list):
+        return ", ".join(_cell(v) for v in value)
+    if isinstance(value, dict):
+        return str(value.get("login") or value.get("name") or value.get("title")
+                   or ", ".join(f"{k}: {_cell(v)}" for k, v in value.items() if v not in (None, "", [], {})))
+    return str(value)
+
+
+def data(value: Any) -> None:
+    """A command's result for people: a table for a list, "name  value" lines for one thing."""
+    if isinstance(value, list) and value and all(isinstance(v, dict) for v in value):
+        # Long texts and links would squeeze everything else
+        columns = [k for k in value[0] if k not in ("body", "html_url", "url")
+                   and any(v.get(k) not in (None, "", [], {}) for v in value)][:6]
+        table = Table(box=SIMPLE_HEAD, header_style=f"bold {ACCENT}", border_style="grey37", pad_edge=True)
+        for column in columns:
+            table.add_column(column.replace("_", " "), overflow="fold")
+        for item in value:
+            table.add_row(*(Text(_cell(item.get(c))) for c in columns))
+        console.print(table)
+        info(f"  {len(value)} found")
+    elif isinstance(value, dict):
+        rows([(k.replace("_", " "), _cell(v)) for k, v in value.items() if v not in (None, "", [], {})])
+    elif isinstance(value, list):
+        result("\n".join(_cell(v) for v in value) or "Nothing found", limit=300)
+    elif value is None:
+        result("Done")
+    elif not isinstance(value, str):  # text was already shown while the command ran
+        result(str(value))
+
+
+def heading(text: str) -> None:
+    console.print()
+    console.print(Text(f"  {text}", style="bold"))
+
+
+def rows(pairs: List[tuple]) -> None:
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(overflow="fold", max_width=44)
+    grid.add_column(overflow="fold")
+    for name, meaning in pairs:
+        grid.add_row(Text(f"  {name}", style=ACCENT), Text(meaning))
+    console.print(grid)
 
 
 @contextlib.contextmanager
@@ -123,7 +173,7 @@ async def read(commands: Dict[str, str], footer: str) -> str:
     if _session is None:
         _session = PromptSession(
             completer=WordCompleter(list(commands), meta_dict=commands, sentence=True), complete_while_typing=True,
-            reserve_space_for_menu=6,
+            reserve_space_for_menu=8,
             style=Style.from_dict({"prompt": f"{ACCENT} bold", "bottom-toolbar": "noreverse #888888"}),
         )
     console.print()
@@ -181,6 +231,19 @@ async def ask_typed_yes(question: str) -> bool:
         return (await PromptSession().prompt_async("  Type YES to confirm: ")).strip().upper() == "YES"
     except (KeyboardInterrupt, EOFError):
         return False
+
+
+async def ask_value(label: str, hint: str = "") -> str:
+    """One missing argument; empty = the user has nothing to give."""
+    prompt = f"  {label}{f' ({hint})' if hint else ''}: "
+    if not interactive():
+        return _plain(prompt)
+    from prompt_toolkit import PromptSession
+
+    try:
+        return (await PromptSession().prompt_async(prompt)).strip()
+    except (KeyboardInterrupt, EOFError):
+        return ""
 
 
 def _plain(prompt: str) -> str:

@@ -26,17 +26,17 @@ Planned total: about 9 minutes. The commands themselves took 3–24 s per scene 
 
 ## Setup checklist (before class)
 
-- [ ] Laptop with the project installed (`pip install -e ".[dev]"`) **or** the two `.exe` files from the
+- [ ] Laptop with the project installed (`pip install -e ".[dev]"`) **or** `github-automation-cli.exe` from the
       [v1.0.0 release](https://github.com/huzaifaakhtar7/GitHub-Automations/releases/tag/v1.0.0) in one folder.
-      With the `.exe`, replace `python main.py` by `github-automation-cli.exe` and `python -m src.entry "…"` by the
-      GUI's **Assistant** tab.
-- [ ] `.env` has `GITHUB_CLIENT_ID` and `GROQ_API_KEY`.
+      With the `.exe`, replace `python main.py` by `github-automation-cli.exe` and `python -m src.entry "…"` by
+      typing the sentence in its prompt (`github-automation-cli.exe` without arguments, built from this version).
+- [ ] `.env` has a `GROQ_API_KEY` or `GEMINI_API_KEY`.
 - [ ] Logged in: `python main.py auth_status` shows your login and the scopes `delete_repo`, `repo`, `workflow`.
-      If not: `python main.py logout`, then `python main.py auth_status` and approve the code in the browser.
+      If not: `gh auth login -s delete_repo,workflow` and approve it in the browser.
 - [ ] Internet works (GitHub and console.groq.com); the Groq free tier has requests left today.
 - [ ] No leftover demo repository: `python main.py get_repo huzaifaakhtar7 gae-test-demo-app` must say 404.
       If it exists, run the [cleanup](#cleanup) first.
-- [ ] Terminal open in the project folder, font size large; the GUI (`python main.py`) open on a second window.
+- [ ] Terminal open in the project folder, font size large.
 - [ ] Browser tab on `https://github.com/huzaifaakhtar7?tab=repositories` to show results.
 
 ## Scene 1 – One request builds a repository (Huzaifa)
@@ -47,7 +47,6 @@ Say: "One plain-English sentence becomes a plan of tool calls. I review it befor
 python -m src.entry "Create a public repository gae-test-demo-app with an AI-written README for a small Python command-line tool that converts temperatures between Celsius, Fahrenheit and Kelvin, a Python .gitignore, the MIT license template and the python-ci workflow"
 ```
 
-GUI: **Assistant** tab → type the same sentence → **Send** → **Approve** → **Write it** in the preview window.
 
 Expected:
 - The plan shows 2 steps: `create_repo(name=gae-test-demo-app, …, gitignore_template=Python, license_template=mit,
@@ -84,7 +83,6 @@ Say: "A user's one-line complaint becomes a proper bug report. The AI only draft
 python main.py draft_issue huzaifaakhtar7 gae-test-demo-app "converting -40 should give -40 in both units but the tool prints something else"
 ```
 
-GUI: **Issues** tab → `draft_issue` → fill the description → **Run** → answer **Yes** to create it.
 
 Expected: a draft with `"kind": "bug"`, a title like *Converting -40 should return -40 in both units…*, a body and
 labels, then `Run create_issue with this result? Type YES`. Type `YES` → issue #1 (5 s).
@@ -126,7 +124,6 @@ python main.py list_workflow_runs huzaifaakhtar7 gae-test-demo-app status=failur
 python main.py explain_failure huzaifaakhtar7 gae-test-demo-app <id from the first command>
 ```
 
-GUI: **Actions** tab → `list_workflow_runs` (status `failure`) → **Run** → copy the id → `explain_failure` → **Run**.
 
 Expected: the cause – *the test expects 211 °F for 100 °C, while the implementation correctly returns 212 °F* – and
 the fix (`assert c_to_f(100) == 212`) (10 s). If the run has not finished yet, `list_workflow_runs` shows it as
@@ -140,7 +137,6 @@ Say: "Bulk commands always preview first; a dry run changes nothing."
 python main.py bulk_apply_labels repos=gae-test-demo-app dry_run=true
 ```
 
-GUI: **Bulk** tab → `bulk_apply_labels` → repositories `gae-test-demo-app` → keep **Dry run** ticked → **Run**.
 
 Expected: `"status": "would change"`, `"detail": "create 5, update 0"`, and `🔎 Dry run – nothing was changed.` (3 s).
 
@@ -177,10 +173,8 @@ run." ([EVALUATION.md](EVALUATION.md))
   `python main.py create_repo gae-test-demo-app gitignore_template=Python license_template=mit --dry-run`,
   `python main.py delete_repo huzaifaakhtar7 gae-test-demo-app --dry-run`, scenes 2, 7 and 8 work without Groq.
   Show the saved AI texts in `eval/results/texts/` (README, issue) as examples.
-- **No internet:** run `python -m pytest -q` (285 tests against the in-memory GitHub, no network) and walk through
-  the screenshots in [docs/screenshots](screenshots/): `12-assistant-plan.png` and `13-assistant-done.png` (scene 1),
-  `03-branches.png` (2), `06-issues.png` (3), `07-pull-requests.png` (4), `08-releases.png` (5),
-  `09-actions.png` (6), `10-bulk.png` (7), `01-repos.png` (8), and the charts in [docs/eval](eval/).
+- **No internet:** run `python -m pytest -q` (the whole suite, against the in-memory GitHub, no network) and show
+  the charts in [docs/eval](eval/).
 - **A scene fails live:** say what the error message says, move on to the next scene; every scene after 1 works on
   any `gae-test-demo-*` repository that exists.
 
@@ -193,8 +187,7 @@ python main.py list_repos limit=100                                   # no gae-t
 
 ## Rehearsal (2026-12-18)
 
-Run once on real GitHub with the commands above (CLI; the GUI alternatives were not clicked through in this
-rehearsal – the GUI itself was tested in [TEST_REPORT.md](TEST_REPORT.md)). The plan review, previews and `YES`
+Run once on real GitHub with the commands above (CLI). The plan review, previews and `YES`
 prompts were answered the way the scenes describe. Command times (wall clock, without talking):
 
 | Scene | Commands | Result | Time |

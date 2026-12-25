@@ -41,7 +41,7 @@ class MissingScopeError(GitHubAPIError):
         RuntimeError.__init__(
             self,
             f"Your GitHub login does not have the {needed} permission (OAuth scope) this action needs. "
-            "Log out (python main.py logout, or Settings → Log out in the GUI) and log in again to grant it.",
+            f"To grant it, run: gh auth refresh -s {scopes[0]}",
         )
         self.status_code = status_code
 
@@ -219,7 +219,7 @@ class GitHubClient:
     def __init__(self, token: Optional[str] = None, transport: Optional[httpx.AsyncBaseTransport] = None):
         self.token = token or get_token()
         if not self.token:
-            raise ValueError("No GitHub token: log in first or set GITHUB_TOKEN in .env")
+            raise ValueError("Not logged in to GitHub. Run: gh auth login")
         self.base_url = "https://api.github.com"
         self.headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/vnd.github+json"}
         # Updated from every response: what the token may do and how many calls are left

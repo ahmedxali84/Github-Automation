@@ -7,6 +7,8 @@ def describe_error(exc: BaseException) -> str:
     name = type(exc).__name__
     if "Timeout" in name:
         return f"GitHub did not answer in time ({name}){': ' + message if message else ''}"
+    if name == "ConnectError":  # httpx: DNS failure, no network, blocked by a firewall
+        return f"Could not reach GitHub. Check your internet connection and try again. ({message or name})"
     return message or name
 
 

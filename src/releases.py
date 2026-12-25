@@ -174,8 +174,7 @@ class DeleteReleaseInput(TagNameInput):
 
 
 class UploadAssetInput(TagNameInput):
-    local_path: str = Field(title="Local file", description="File on this computer to attach",
-                            json_schema_extra={"file": True})
+    local_path: str = Field(title="Local file", description="File on this computer to attach")
     name: Optional[str] = Field(None, title="Asset name (optional)", description="Empty = the file name")
 
 

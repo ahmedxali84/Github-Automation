@@ -8,7 +8,7 @@
         stop at the first failed step and report what was and was not done
 
 The agent keeps a short memory of the session ("now add a dev branch to it").
-The UI is pluggable: ConsoleUI for the terminal, the GUI's Assistant tab brings its own.
+The UI is pluggable: ConsoleUI for the terminal, others can bring their own.
 """
 import asyncio
 import json
@@ -24,7 +24,7 @@ from src.commands import (
     Command, build_payload, confirm_message, describe_commands_compact, execute, field_specs, format_validation_error,
     get_command, to_jsonable,
 )
-from src.github_auth import get_token, start_device_flow
+from src.github_auth import login
 from src.github_client import GitHubAPIError
 from src.mcp_server import MCPServer
 
@@ -180,12 +180,8 @@ class ConsoleUI:
 # ---------------------------------------------------------------------------
 class GroqAgent:
     def __init__(self, token: Optional[str] = None, ui: Any = None):
-        token = token or get_token()
-        if not token:
-            print("🔐  No GitHub token found – starting OAuth device flow…")
-            token = start_device_flow()
         # A single MCPServer instance reuses the same GitHub token.
-        self.mcp = MCPServer(token=token)
+        self.mcp = MCPServer(token=token or login())
         self.ui = ui or ConsoleUI()
         self.memory: List[str] = []  # short summaries of earlier requests in this session
         self.context: Dict[str, Any] = {}  # last owner / repo / issue / PR touched
@@ -232,7 +228,7 @@ class GroqAgent:
         return parse_plan(raw)
 
     async def _ui(self, method: str, *args: Any) -> Any:
-        # UI calls may block (input(), a GUI dialog) – keep them off the event loop
+        # UI calls may block (input()) – keep them off the event loop
         return await asyncio.to_thread(getattr(self.ui, method), *args)
 
     # -- planning ------------------------------------------------------------
@@ -504,14 +500,6 @@ class GroqAgent:
         self.memory.append(f"{user_prompt!r}: " + ("done " + ", ".join(report["done"]) if report["done"] else "nothing done")
                            + (f"; stopped at {report['not_done'][0]}" if report["not_done"] else ""))
         return report
-
-    # Kept for callers that run one known tool call
-    async def _execute(self, tool: str, args: Dict[str, Any]) -> Any:
-        """Build the tool's input model from *args* and invoke its MCPServer coroutine."""
-        command = get_command(tool)
-        if command is None:
-            raise RuntimeError(f"Unsupported tool: {tool}")
-        return await execute(self.mcp, command, build_payload(command, args))
 
     async def run_interactive(self) -> None:
         """Simple REPL that reads user prompts until they type 'exit'; memory lasts for the session."""

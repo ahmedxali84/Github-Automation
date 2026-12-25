@@ -2,7 +2,6 @@
 import json
 from types import SimpleNamespace
 
-import groq
 import httpx
 import pytest
 
@@ -21,7 +20,7 @@ def calls(name, /, **args):
 
 def scripted(*replies):
     left = list(replies)
-    return chat.Chat(ask_llm=lambda messages, tools: left.pop(0))
+    return chat.Chat(ask_llm=lambda messages, tools: (left.pop(0), chat.llm.active_model()))
 
 
 def tool_results(session):
@@ -80,7 +79,7 @@ async def test_reads_run_without_asking_and_errors_reach_the_llm(project, github
                        calls("nope"), calls("status"), calls("team", bad=1), says("ok"))
     assert await session.handle("issues?")
     results = tool_results(session)
-    assert results[0] == "[]" and "number" in results[1] and "unknown tool" in results[2]
+    assert results[0].endswith("[]") and "number" in results[1] and "unknown tool" in results[2]
     assert "Remote: https://github.com/me/app" in results[3] and results[4].startswith("ERROR")
 
 
@@ -134,8 +133,7 @@ async def test_history_stays_small_and_starts_with_a_request(project, github):  
 
 async def test_llm_errors_are_explained(project, github, capsys):  # noqa: F811
     def bad_key(messages, tools):
-        response = httpx.Response(401, request=httpx.Request("POST", "https://x"))
-        raise groq.AuthenticationError("no", response=response, body=None)
+        raise chat.llm.AIError("key", "groq", "no", 401)
 
     session = chat.Chat(ask_llm=bad_key)
     assert not await session.handle("hi")
@@ -144,8 +142,9 @@ async def test_llm_errors_are_explained(project, github, capsys):  # noqa: F811
 
 async def test_prompt_asks_for_the_key_once(project, github, answer, monkeypatch, capsys):  # noqa: F811
     monkeypatch.setattr("getpass.getpass", lambda _: "wrong")
+    answer("/exit")
     await chat.interactive()
-    assert "gitauto menu" in capsys.readouterr().out
+    assert "not a Groq key" in capsys.readouterr().out and not chat.has_key()
     monkeypatch.setattr("getpass.getpass", lambda _: "gsk_test")
     answer("/help", "/exit")
     await chat.interactive()
@@ -208,3 +207,114 @@ def test_header_shows_the_name_big_when_it_fits(monkeypatch, capsys, width, big)
     out = capsys.readouterr().out
     assert ("██████╗" in out) is big and ("G I T A U T O" in out) is not big
     assert "project" in out and max(map(len, out.splitlines())) <= width
+
+
+# ---------------------------------------------------------------------------
+# Typed commands: no AI involved
+# ---------------------------------------------------------------------------
+async def typed(monkeypatch, *lines):
+    """A session without a key; the lines answer the prompt and every question in order."""
+    def no_ai(*_):
+        raise AssertionError("the AI was called")
+
+    monkeypatch.setattr(chat.llm, "chat_with_tools", no_ai)
+    monkeypatch.setattr("getpass.getpass", lambda _: "")
+    left = iter([*lines, "/exit"])
+    monkeypatch.setattr("builtins.input", lambda _="": next(left))
+    await chat.interactive()
+    assert next(left, None) is None
+
+
+async def test_whole_workflow_without_ai(project, github, monkeypatch, capsys):  # noqa: F811
+    remote = bare(project, "app")
+    await typed(monkeypatch, "/push", "app", "", "y", "/invite ali, sara permission=pull", "y", "/team",
+                "/create_issue Fix login button labels=bug", "y", "/list_issues", "list_branches")
+    out = capsys.readouterr().out
+    assert github.repos["app"].private and sh(remote, "log", "--format=%s", "main") == "Initial commit"
+    assert "Invited ali" in out and "sara" in out
+    issue = next(iter(github.repos["app"].issues.values()))
+    assert issue["title"] == "Fix login button"
+    assert "1 found" in out and "commands only" in out
+
+
+async def test_missing_values_are_asked_and_empty_cancels(project, github, monkeypatch, capsys):  # noqa: F811
+    await published(project)
+    await typed(monkeypatch, "/create_issue", "Asked title", "y", "/create_issue", "")
+    assert [i["title"] for i in github.repos["app"].issues.values()] == ["Asked title"]
+    assert "Not done" in capsys.readouterr().out
+
+
+async def test_typed_destructive_and_dry_run(project, github, monkeypatch, capsys):  # noqa: F811
+    await published(project)
+    github.repos["app"].files["LICENSE"] = "MIT"
+    await typed(monkeypatch, "/delete_file LICENSE --dry-run", "/delete_file LICENSE confirm=true", "y")
+    assert "LICENSE" in github.repos["app"].files
+    await typed(monkeypatch, "/delete_file LICENSE", "YES")
+    assert "LICENSE" not in github.repos["app"].files
+    assert "/pull brings it" in capsys.readouterr().out
+
+
+async def test_sentences_without_ai_get_suggestions(project, github, monkeypatch, capsys):  # noqa: F811
+    await typed(monkeypatch, "bhai yeh folder push kar do", "/nonsense", "/help create_pr", "/commands", "/help")
+    out = capsys.readouterr().out
+    assert "try /push" in out and "Unknown command" in out and "head=" in out
+    for command in chat.COMMANDS:
+        assert f"/{command.name}" in out
+    assert github.repos == {}
+
+
+async def test_ai_failure_points_to_commands(project, github, capsys):  # noqa: F811
+    def offline(messages, tools):
+        raise chat.llm.AIError("network", "groq", "x")
+
+    assert not await chat.Chat(ask_llm=offline).handle("dost ko collaborator banao")
+    out = capsys.readouterr().out
+    assert "internet" in out and "/invite" in out
+
+
+def test_typed_arguments():
+    parse = lambda name, line: chat.parse_arguments(chat.get_command(name), here.split_line(line))  # noqa: E731
+    assert parse("set_topics", "python api") == {"topics": "python,api"}
+    assert parse("rename_branch", "old new") == {"old": "old", "new": "new"}
+    assert parse("create_pr", 'title="My PR" dev base=main') == {"title": "My PR", "head": "dev", "base": "main"}
+    assert parse("write_file", "a.txt x=1 y") == {"path": "a.txt", "content": "x=1 y"}
+    with pytest.raises(ValueError, match="does not fit"):
+        parse("list_issues", "what")
+
+
+def test_every_command_is_offered_after_a_slash():
+    offered = chat.all_commands()
+    assert {f"/{c.name}" for c in chat.COMMANDS} <= set(offered)
+    assert not {c.name for c in chat.COMMANDS} & (set(chat.LOCAL) | set(chat.SESSION))
+
+
+async def test_no_internet_is_said_plainly(project, github, monkeypatch, capsys):  # noqa: F811
+    await published(project)
+
+    async def offline(self, *args, **kwargs):
+        raise httpx.ConnectError("[Errno 11001] getaddrinfo failed")
+
+    monkeypatch.setattr("src.github_client.GitHubClient.paginate", offline)
+    await typed(monkeypatch, "/team")
+    assert "Check your internet connection" in " ".join(capsys.readouterr().out.split())
+
+
+def limited(retry_after, per="day"):
+    return chat.llm.AIError("limit", "groq", f"Rate limit reached on requests per {per}", 429, retry_after)
+
+
+async def test_repo_count_is_complete_and_shown_even_if_the_ai_stops(project, github, capsys):  # noqa: F811
+    for i in range(45):
+        github.add_repo(f"r{i:02}")
+    replies = [calls("github", command="list_repos")]
+
+    def ask(messages, tools):
+        if not replies:
+            raise limited(864)
+        return replies.pop(0), chat.llm.active_model()
+
+    session = chat.Chat(ask_llm=ask)
+    assert not await session.handle("kitni repos hain?")
+    assert tool_results(session)[0].startswith("45 items. Per owner: me: 45 (0 private)")
+    out = capsys.readouterr().out
+    assert "45 found" in out and "r44" in out

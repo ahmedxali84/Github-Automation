@@ -1,7 +1,7 @@
 # Secrets – GitHub token and Groq API key live here
 .env
 
-# Run logs from the GUI, action log and scheduler log
+# Action log and scheduler log
 logs/
 
 # Local data: scheduled jobs and generated reports

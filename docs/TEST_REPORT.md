@@ -1,5 +1,7 @@
 # Real-GitHub test report
 
+> Written for version 1.0.0. The desktop GUI and the device-flow login it mentions have been removed since.
+
 Date: 2026-12-15. Account: the project owner's GitHub account (logged in with the OAuth device flow,
 scopes `repo`, `delete_repo`, `workflow`). LLM: Groq `openai/gpt-oss-120b` on the free tier.
 
@@ -49,7 +51,7 @@ list. All test repositories were deleted at the end and `list_repos` confirmed n
 The GUI was started with the real login. Every tab was opened and one read command was run per tab against
 `gae-test-*` repositories: get_repo, generate_readmes (dry run), list_branches, list_files, list_collaborators,
 list_issues, list_prs, list_releases, list_workflow_runs, repo_report, weekly_summary. The Assistant tab planned
-and ran a 2-step read-only request. Screenshots are in [docs/screenshots](screenshots/). The Groq key field is
+and ran a 2-step read-only request. The Groq key field is
 masked, and only test-repository data is visible.
 
 ## Bugs found and fixed

@@ -3,15 +3,13 @@
 [![Tests](https://github.com/huzaifaakhtar7/GitHub-Automations/actions/workflows/tests.yml/badge.svg)](https://github.com/huzaifaakhtar7/GitHub-Automations/actions/workflows/tests.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
-Manage your GitHub account from a desktop app, the command line, or plain English. It covers repositories,
+Manage your GitHub account from the terminal, in your own words or with commands. It covers repositories,
 branches, files, collaborators, issues, pull requests, releases, GitHub Actions and secrets. It also runs bulk
 changes across many repositories and housekeeping jobs on a schedule. AI features (Groq LLM) write READMEs, issues,
 pull request descriptions, code reviews, release notes and CI failure explanations.
 
-All **108 commands** are defined once in a command registry (`src/commands.py`). Each one appears automatically
-in the GUI, both CLIs (`python main.py help`) and the plain-English agent.
-
-![The Assistant tab showing a plan for approval](docs/screenshots/12-assistant-plan.png)
+All **107 commands** are defined once in a command registry (`src/commands.py`). Each one appears automatically
+in the terminal prompt (`gitauto`), both CLIs (`python main.py help`) and the plain-English agent.
 
 ## Contents
 
@@ -21,7 +19,6 @@ in the GUI, both CLIs (`python main.py help`) and the plain-English agent.
 - [Download (Windows)](#download-windows)
 - [Install](#install)
 - [Configuration (.env)](#configuration-env)
-- [Desktop GUI](#desktop-gui)
 - [Command line](#command-line)
 - [In any project folder: `gitauto`](#in-any-project-folder-gitauto)
 - [Plain-English agent](#plain-english-agent)
@@ -34,7 +31,7 @@ in the GUI, both CLIs (`python main.py help`) and the plain-English agent.
 
 | Group | What you can do |
 | --- | --- |
-| **Repos** | Create (with README, `.gitignore`, license), get, list, update (name, description, visibility), fork, archive / unarchive, transfer, delete, topics, login status and logout |
+| **Repos** | Create (with README, `.gitignore`, license), get, list, update (name, description, visibility), fork, archive / unarchive, transfer, delete, topics, login status |
 | **README** | Write READMEs for an existing repo, from templates or with AI that reads the code, committed or as a pull request |
 | **Branches** | List, create, rename, delete (never the default or a protected branch), set the default, protect / unprotect, show protection |
 | **Files** | List, read, write (create or update), upload from your computer, delete, each as one commit |
@@ -48,10 +45,9 @@ in the GUI, both CLIs (`python main.py help`) and the plain-English agent.
 
 Also included:
 
-- **GitHub login with the OAuth device flow:** no personal access token needed. The app shows a code, opens the
-  browser and saves the token to `.env`.
+- **GitHub login with the GitHub CLI:** `gh auth login` once, in the browser. No token is stored in the project.
 - **Robust API client:** pagination, waiting out rate limits, retries for temporary errors, and a clear
-  "log out and log in again" message when the login lacks a needed permission (OAuth scope).
+  message with the exact command to run when the login lacks a needed permission (OAuth scope).
 - **Safety:** destructive commands need a confirmation that names the exact target. Every write is appended to
   an action log, and a dry run shows what any write would do. See [Safety](#safety).
 
@@ -73,11 +69,6 @@ A plain-English request goes through eight steps. The user reviews three times b
    GitHub.
 8. **Report** – what was done and, if a step failed, what was not.
 
-| Plan review | Finished plan | Dark theme |
-| --- | --- | --- |
-| ![Plan](docs/screenshots/12-assistant-plan.png) | ![Done](docs/screenshots/13-assistant-done.png) | ![Dark](docs/screenshots/15-dark-theme.png) |
-| ![Repos tab](docs/screenshots/01-repos.png) | ![Pull requests tab](docs/screenshots/07-pull-requests.png) | ![Bulk tab](docs/screenshots/10-bulk.png) |
-
 ## Evaluation
 
 The agent was compared with a one-shot baseline (the same Groq model, one call, no reviews, no verification)
@@ -95,21 +86,20 @@ Its one unconfirmed risky action – making a repository public – is a gap the
 
 ## Download (Windows)
 
-Each [release](https://github.com/huzaifaakhtar7/GitHub-Automations/releases/latest) has two programs that
-need no Python installation:
-
-- **`GitHubAutomation.exe`** – the desktop app.
-- **`github-automation-cli.exe`** – the command line (`github-automation-cli.exe help`).
+Each [release](https://github.com/huzaifaakhtar7/GitHub-Automations/releases/latest) has
+**`github-automation-cli.exe`**, which needs no Python installation: without arguments it opens the terminal prompt,
+and `github-automation-cli.exe help` lists the commands.
 
 Put the `.exe` in its own folder with a `.env` (copy [`.env.example`](.env.example) and fill in
-`GITHUB_CLIENT_ID` and `GROQ_API_KEY`). The app reads `.env` from the folder of the `.exe` and writes
+your AI key). It also needs [Git](https://git-scm.com/downloads) and the [GitHub CLI](https://cli.github.com). The app reads `.env` from the folder of the `.exe` and writes
 `logs\`, `reports\` and `jobs.json` there. Windows SmartScreen may warn because the files are not signed.
-To build them yourself: `pip install -e ".[dev]"`, then `powershell -File scripts/build_exe.ps1`.
+To build it yourself: `pip install -e ".[dev]"`, then `powershell -File scripts/build_exe.ps1`.
 
 ## Install
 
-Requirements: Python 3.10 or newer (Tkinter is included in the Windows and macOS installers), a GitHub account,
-and optionally a free [Groq API key](https://console.groq.com/keys) for the AI features.
+Requirements: Python 3.10 or newer, Git, the [GitHub CLI](https://cli.github.com), a GitHub account,
+and optionally a free [Groq](https://console.groq.com/keys) or [Gemini](https://aistudio.google.com/apikey) API key for
+the AI features.
 
 ```bash
 git clone https://github.com/huzaifaakhtar7/GitHub-Automations.git
@@ -118,6 +108,7 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows
 source .venv/bin/activate         # macOS / Linux
 pip install -e ".[dev]"           # or: pip install -r requirements.txt (no test tools)
+gh auth login                     # once: log in to GitHub in the browser
 ```
 
 ## Configuration (.env)
@@ -125,64 +116,35 @@ pip install -e ".[dev]"           # or: pip install -r requirements.txt (no test
 Copy `.env.example` to `.env` (`copy .env.example .env` on Windows):
 
 ```env
-GITHUB_TOKEN=
-GITHUB_CLIENT_ID=
 GROQ_API_KEY=
 GROQ_MODEL=openai/gpt-oss-120b
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.8-flash
+AI_PROVIDER=
 ```
 
 | Variable | What to put there |
 | --- | --- |
-| `GITHUB_TOKEN` | Leave it empty. **LOGIN** in the GUI (or the device flow in the terminal) fills it in. |
-| `GITHUB_CLIENT_ID` | The Client ID of your GitHub OAuth App (below). Required for login. |
-| `GROQ_API_KEY` | Your Groq key. Needed only for AI features and the plain-English agent. It can also be set in the GUI **Settings**. |
+| `GROQ_API_KEY` | Your own [Groq key](https://console.groq.com/keys). One AI key is enough, and only for AI features. `/key` in the terminal prompt saves it too. |
+| `GEMINI_API_KEY` | Your own [Gemini key](https://aistudio.google.com/apikey), instead of or next to Groq. With both, one takes over when the other reaches its limit. |
 | `GROQ_MODEL` | Optional; defaults to `openai/gpt-oss-120b`. |
-| `DEFAULT_VISIBILITY`, `GUI_THEME` | Optional, written by the GUI Settings dialog (`public`/`private`, `light`/`dark`). |
+| `GEMINI_MODEL` | Optional; defaults to `gemini-3.8-flash`. |
+| `AI_PROVIDER` | Optional, with both keys: `groq` or `gemini` goes first. |
 
 Real environment variables take priority over `.env`. `.env` is gitignored: never commit it.
 
-### Create a GitHub OAuth App (for login)
+### GitHub login
 
-1. Open **GitHub → Settings → Developer settings → OAuth Apps** (<https://github.com/settings/developers>) and click
-   **New OAuth App**.
-2. Enter any **Application name**. For **Homepage URL** and **Authorization callback URL** use `http://localhost`,
-   because the device flow doesn't use them.
-3. Click **Register application**, then tick **Enable Device Flow** and click **Update application**.
-4. Copy the **Client ID** into `.env` as `GITHUB_CLIENT_ID=...`. No client secret is needed.
-
-At the first login GitHub asks you to approve the scopes `repo`, `delete_repo` and `workflow` (`workflow` lets the
-tool write files in `.github/workflows`). If a command needs a scope your saved login doesn't have, it says so. Log
-out (`python main.py logout`, or **LOGOUT**) and log in again. `python main.py auth_status` shows your login, the
-token's scopes and the API calls you have left.
-
-## Desktop GUI
+`gh auth login` is all it takes; every part of the tool uses that login. `gh auth status` shows the account, and
+`python main.py auth_status` also the permissions and the API calls you have left. Two kinds of commands need a
+permission that the normal login does not include, and say so:
 
 ```bash
-python main.py
+gh auth refresh -s workflow       # write files in .github/workflows
+gh auth refresh -s delete_repo    # delete repositories
 ```
 
-- **Tabs** for every group: Repos, README, Branches, Files, Collaborators, Issues, Pull Requests, Releases,
-  Actions, Bulk and Jobs, plus the **Assistant** tab. Pick a command on the left. Its form is built from the
-  command's input model: text fields, checkboxes, number boxes, dropdowns (visibility, permissions, the
-  `.gitignore`/license lists from GitHub), text editors for file content and bodies, and a file picker for uploads.
-- **Owner** fields default to the logged-in user. **Repo** fields offer a dropdown of your repositories; **⟳**
-  reloads it.
-- **Results:** lists appear as a table (double-click a row to open it on GitHub) and single items as text with
-  clickable links. AI drafts (issue, PR description, review, release notes) are shown first, then the GUI asks
-  whether to create them.
-- **Run / Cancel / Dry run:** commands run in the background. **Cancel** stops bulk jobs between repositories.
-  **Dry run** shows what a write would change without changing anything.
-- **Bulk commands** always run a preview first. Untick **Dry run** to get an "Apply to these N repositories?"
-  dialog after the preview.
-- **Destructive commands** need the **Confirm** box and a dialog that names the exact target.
-- **Status bar:** logged-in user, token scopes, Groq model, and API calls left.
-- **Settings:** Groq key and model, default visibility for new repositories, light/dark theme, and log out. The
-  **🌙 / ☀** button switches the theme.
-- **Assistant tab:** type a request in plain English. The plan appears with **Approve**, **Edit…** and
-  **Cancel**. Text the plan will write is shown in a preview window first, destructive steps ask you to type
-  `YES`, and each step's progress shows live.
-
-Every GUI run is logged to `logs/gui.log`.
+In CI or scripts, a `GITHUB_TOKEN` environment variable is used instead.
 
 ## Command line
 
@@ -196,8 +158,7 @@ python main.py <command> ... --dry-run    # show what a write would do, change n
 ```
 
 The flag-style CLI offers the same commands: `python -m src.cli create_repo demo -d "Demo" --private`
-(`python -m src.cli --help`). `python -m src.run` with no arguments asks for a command and each argument
-interactively.
+(`python -m src.cli --help`). 
 
 ### Repos, branches, files, collaborators
 
@@ -315,7 +276,7 @@ python main.py list_actions limit=20                      # the action log
 
 ## In any project folder: `gitauto`
 
-`gitauto` works on the project in the folder your terminal is in; no GUI, and no owner or repo to type.
+`gitauto` works on the project in the folder your terminal is in, so there is no owner or repo to type.
 
 ```bash
 cd my-project
@@ -332,10 +293,22 @@ gitauto create_issue "Fix login"     # every other command works too, without ow
 gitauto commands                     # the full list
 ```
 
-The prompt needs `GROQ_API_KEY` and asks for it the first time. It reads freely (except files that look like
+**Without AI** (no key, no internet, or the limit is used up) every command works in the same prompt. Type `/` to pick
+one; required values that are missing are asked for:
+
+```text
+> /push fixed the login
+> /invite ali permission=pull
+> /create_issue Login button does not work
+> /list_prs state=closed
+> /help create_pr            the optional arguments of a command
+> /commands                  every command, by group
+```
+
+The AI needs your own `GROQ_API_KEY` or `GEMINI_API_KEY`; the prompt asks for one the first time. It reads freely (except files that look like
 secrets), asks before every change, and wants a typed `YES` for destructive ones.
 
-It uses the saved login, or the GitHub CLI's (`gh auth login`) when there is none. New files that look like secrets
+New files that look like secrets
 or are over 100 MB are not uploaded. `pip install -e .` puts `gitauto` in `.venv/Scripts`.
 
 ## Plain-English agent
@@ -345,8 +318,6 @@ python -m src.entry "create repo todo-app with Python gitignore, MIT license, AI
 python -m src.entry                      # interactive session: "now add a dev branch to it" works
 github-automation-agent "Make <owner>/<repo> private"        # after pip install
 ```
-
-The **Assistant** tab in the GUI works the same way.
 
 1. **Plan:** the LLM turns the request into an ordered plan of commands. The tool list it sees (names,
    arguments, destructive flags) is generated from the registry. Later steps can use earlier results, for
@@ -393,9 +364,9 @@ command can only be scheduled with `"confirm": true` in its arguments. The sched
 - **Destructive commands** (`delete_repo`, `archive_repo`, `transfer_repo`, `delete_branch`, `unprotect_branch`,
   `delete_file`, `remove_collaborator`, `delete_label`, `merge_pr`, `delete_tag`, `delete_release`,
   `delete_repo_secret`, `bulk_archive`, `cleanup_merged_branches`) need a confirmation that names the exact target:
-  a dialog in the GUI, typing `YES` in the CLI and in the agent. The server refuses them without `confirm=true`.
+  typing `YES` in the prompt, the CLI and the agent. The server refuses them without `confirm=true`.
   The LLM can never confirm on its own.
-- **Dry run:** `--dry-run` on the CLI or the **Dry run** checkbox in the GUI shows what a write would do. Bulk and
+- **Dry run:** `--dry-run` on the CLI and in the terminal prompt shows what a write would do. Bulk and
   housekeeping commands always preview first.
 - **Action log:** every write is appended to `logs/actions.jsonl` (time, command, target, result). Secret values
   are never written, and long text is logged as its length only.
@@ -408,10 +379,11 @@ command can only be scheduled with `"confirm": true` in its arguments. The sched
 
 ```
 .
-├── main.py                   # GUI with no arguments, CLI with arguments
+├── main.py                   # Terminal prompt with no arguments, CLI with arguments
 ├── src/
-│   ├── commands.py           # Command registry: GUI, CLIs and agent are generated from it
-│   ├── gui.py                # Tkinter app (tabs per group, Assistant, settings, themes)
+│   ├── commands.py           # Command registry: prompt, CLIs and agent are generated from it
+│   ├── here.py               # gitauto: git and GitHub work in the current folder
+│   ├── chat.py, ui.py        # The terminal prompt (AI and typed commands) and its look
 │   ├── run.py / cli.py       # key=value CLI / argparse CLI
 │   ├── agent.py, entry.py    # Multi-step plain-English agent
 │   ├── mcp_server.py         # MCPServer: repos, branches, files, collaborators, README
@@ -421,11 +393,11 @@ command can only be scheduled with `"confirm": true` in its arguments. The sched
 │   ├── actions.py            # Workflows, runs, logs, AI failure explanations, templates, secrets
 │   ├── bulk.py               # Bulk operations, repository report, housekeeping
 │   ├── scheduler.py          # jobs.json scheduler and Windows Task Scheduler helper
-│   ├── account.py            # Login status and logout
+│   ├── account.py            # Login status
 │   ├── action_log.py         # logs/actions.jsonl
 │   ├── common.py             # Shared input-model building blocks
 │   ├── github_client.py      # Async REST client: retries, rate limits, pagination, scopes
-│   ├── github_auth.py        # OAuth device flow and .env settings
+│   ├── github_auth.py        # GitHub CLI login and .env settings
 │   ├── llm.py                # Groq client and helpers
 │   ├── readme_generator.py, repo_scanner.py
 │   └── templates/workflows/  # Workflow templates for add_workflow
@@ -440,7 +412,7 @@ command can only be scheduled with `"confirm": true` in its arguments. The sched
 **Adding a command:** add a pydantic input model and an `async` method on a server mixin (or `MCPServer`), then
 a `Command(...)` entry in `src/commands.py` with its `group`. For a destructive command set `destructive=True`,
 add a `confirm` field to the model, check it in the method, and set `confirm=` to a message such as
-`"Delete branch '{name}' of {owner}/{repo}"`. The command then appears in the GUI, both CLIs, `help` and the agent.
+`"Delete branch '{name}' of {owner}/{repo}"`. The command then appears in the terminal prompt, both CLIs, `help` and the agent.
 
 ## Testing
 
@@ -449,6 +421,6 @@ python -m pytest
 ```
 
 The suite uses an in-memory fake GitHub (`tests/fake_github.py`) and stubbed LLM calls. It never touches the
-network, your `.env`, or your real jobs, reports or logs. The GUI tests are skipped where no display is available.
+network, your `.env`, or your real jobs, reports or logs.
 GitHub Actions runs the suite on Python 3.10 and 3.12 for every push and pull request. Before relying on it with
 real repositories, work through the [TESTING.md](TESTING.md) checklist with a throwaway repository.

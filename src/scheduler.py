@@ -24,7 +24,7 @@ SCHEDULER_LOG = PROJECT_ROOT / "logs" / "scheduler.log"
 TASK_NAME = "GitHubAutomationScheduler"
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 # Scheduler commands themselves cannot be scheduled
-UNSCHEDULABLE = {"schedule_job", "list_jobs", "remove_job", "run_job_now", "run_due_jobs", "install_windows_task", "logout",
+UNSCHEDULABLE = {"schedule_job", "list_jobs", "remove_job", "run_job_now", "run_due_jobs", "install_windows_task",
                  "list_actions"}
 
 log = logging.getLogger("github_automation.scheduler")
@@ -125,7 +125,7 @@ async def run_job(job: Job, token: Optional[str]) -> str:
     if command.local:
         server = MCPServer.offline()
     elif not token:
-        return "error: not logged in – run python main.py auth_status or log in in the GUI"
+        return "error: not logged in – run gh auth login"
     else:
         server = MCPServer(token=token)
     try:

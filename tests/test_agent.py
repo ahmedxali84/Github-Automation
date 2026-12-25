@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 
 from src.agent import GroqAgent, parse_plan
-from src.commands import COMMANDS
+from src.commands import COMMANDS, build_payload, execute, get_command
 from src.github_client import RepoInfo
 from src.mcp_server import CreateRepoOutput
 
@@ -29,19 +29,22 @@ def test_system_prompt_documents_every_command():
     assert "readme_prompt" in prompt and "visibility" in prompt
 
 
+async def _execute(agent, tool, args):
+    command = get_command(tool)
+    return await execute(agent.mcp, command, build_payload(command, args))
+
+
 async def test_execute_builds_models(github, agent):
-    result = await agent._execute("create_repo", {"name": "demo", "private": True})
+    result = await _execute(agent, "create_repo", {"name": "demo", "private": True})
     assert isinstance(result, CreateRepoOutput) and result.repo.private is True
 
     github.repos["demo"].private = True
-    result = await agent._execute("update_repo", {"owner": "me", "repo": "demo", "description": "x"})
+    result = await _execute(agent, "update_repo", {"owner": "me", "repo": "demo", "description": "x"})
     assert isinstance(result, RepoInfo) and result.private is True
 
     # The old tool name still works and maps to generate_readmes
-    result = await agent._execute("generate_and_push_readmes", {"owner": "me", "repo": "demo"})
+    result = await _execute(agent, "generate_and_push_readmes", {"owner": "me", "repo": "demo"})
     assert result.created_files == []  # create_repo already wrote a README
-    with pytest.raises(RuntimeError, match="Unsupported tool"):
-        await agent._execute("rm_rf", {})
 
 
 async def _handle(agent, plan_text, answer):
@@ -64,7 +67,7 @@ async def test_handle_reports_bad_args(github, agent, capsys):
 
 
 def test_agent_logs_in_when_no_token(github):
-    with patch("src.agent.start_device_flow", return_value="fresh") as login:
+    with patch("src.agent.login", return_value="fresh") as ask:
         agent = GroqAgent()
-    login.assert_called_once()
+    ask.assert_called_once()
     assert agent.mcp.token == "fresh"

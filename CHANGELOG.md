@@ -5,11 +5,23 @@ All notable changes to this project. Versions follow [semantic versioning](https
 ## Unreleased
 
 ### Added
+- Gemini next to Groq: every user puts their own key(s) in `.env`; models take over from each other at their limits.
 - `gitauto` (`src/here.py`, AI prompt in `src/chat.py`, its look in `src/ui.py`): push, pull, clone, invite and every other command for the project in the current folder.
 - `docs/DEMO.md`: a 9-minute class demo in 8 scenes with presenters, exact commands, GUI alternatives, expected
   results, a backup plan and cleanup, rehearsed once on real GitHub (timings in the file); demo files in `docs/demo/`.
 
+### Changed
+- Every command works typed in the `gitauto` prompt (`/create_issue Fix login`), with or without AI.
+- `python main.py` without arguments opens the terminal prompt.
+
+### Removed
+- The desktop GUI (`src/gui.py`), its tests, screenshots and `GitHubAutomation.exe`.
+- The device-flow login with `GITHUB_CLIENT_ID`, the token in `.env` and the `logout` command: `gh auth login` is the
+  one way to log in. A `GITHUB_TOKEN` environment variable still works for CI.
+- Unused code and the unused `python-dotenv` dependency.
+
 ### Fixed
+- Commands failed (`'path'`) after a repository was renamed: redirects are followed now.
 - Uploading a large release asset (such as the 50 MB `.exe`) failed after 30 s with an empty error: GitHub answers
   only after storing the whole file. Uploads now wait up to 10 minutes.
 - Errors without a message (network timeouts) are shown by name instead of an empty `❌ Error:`.

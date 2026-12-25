@@ -29,8 +29,7 @@ def test_read_only_commands_are_marked():
     reads = {c.name for c in COMMANDS if not c.writes}
     assert {"list_repos", "get_pr", "read_file", "draft_issue", "review_pr", "explain_failure", "repo_report",
             "suggest_next_version", "get_run_logs"} <= reads
-    assert {"create_repo", "delete_repo", "merge_pr", "set_repo_secret", "bulk_archive", "schedule_job",
-            "logout"} <= {c.name for c in COMMANDS if c.writes}
+    assert {"create_repo", "delete_repo", "merge_pr", "set_repo_secret", "bulk_archive", "schedule_job"} <= {c.name for c in COMMANDS if c.writes}
 
 
 async def test_writes_are_logged_reads_are_not(github, mcp):

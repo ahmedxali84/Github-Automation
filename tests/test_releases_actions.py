@@ -5,7 +5,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from src import github_auth, run
+from src import run
 from src.actions import WORKFLOW_TEMPLATES, StepInfo, JobInfo, failing_step_logs, workflow_template
 from src.commands import build_payload, execute, get_command, safe_dump
 from src.github_client import GitHubClient, MissingScopeError
@@ -63,7 +63,7 @@ async def test_client_explains_missing_scope():
                               headers={"X-OAuth-Scopes": "repo", "X-Accepted-OAuth-Scopes": "workflow"})
 
     client = GitHubClient(token="t", transport=httpx.MockTransport(handler))
-    with pytest.raises(MissingScopeError, match="'workflow' permission.*[Ll]og out"):
+    with pytest.raises(MissingScopeError, match="'workflow' permission.*gh auth refresh -s workflow"):
         await client.request("PUT", "/repos/me/app/contents/.github/workflows/ci.yml", json={})
     await client.close()
 
@@ -86,23 +86,9 @@ async def test_client_download_follows_redirect_and_upload_sets_type():
     await client.close()
 
 
-def test_device_flow_requests_workflow_scope(monkeypatch):
-    sent = {}
-
-    def fake_post(url, data=None, **kwargs):
-        sent.update(data)
-        return httpx.Response(200, json={"device_code": "d", "user_code": "U", "verification_uri": "v",
-                                         "expires_in": 900, "interval": 5}, request=httpx.Request("POST", url))
-
-    monkeypatch.setenv("GITHUB_CLIENT_ID", "cid")
-    monkeypatch.setattr(github_auth.httpx, "post", fake_post)
-    github_auth.request_device_code()
-    assert set(sent["scope"].split()) == {"repo", "delete_repo", "workflow"}
-
-
 async def test_add_workflow_needs_workflow_scope(github, mcp, app):
     github.scopes = {"repo", "delete_repo"}
-    with pytest.raises(MissingScopeError, match="log in again"):
+    with pytest.raises(MissingScopeError, match="gh auth refresh -s workflow"):
         await call(mcp, "add_workflow", owner="me", repo="app", template="python-ci")
     with pytest.raises(MissingScopeError):
         await call(mcp, "write_file", owner="me", repo="app", path=".github/workflows/x.yml", content="on: push")
@@ -113,17 +99,11 @@ async def test_add_workflow_needs_workflow_scope(github, mcp, app):
     assert ".github/workflows/lint.yml" in app.files
 
 
-async def test_auth_status_and_logout(github, mcp, monkeypatch, capsys):
+async def test_auth_status_names_missing_permissions(github, mcp):
     github.scopes = {"repo"}
     status = await call(mcp, "auth_status")
     assert status["login"] == "me" and status["missing_scopes"] == ["delete_repo", "workflow"]
-
-    github_auth.ENV_PATH.write_text("GITHUB_TOKEN=abc\nGROQ_API_KEY=k\n", encoding="utf-8")
-    with patch("src.run.start_device_flow") as login:
-        await run.main_async(["logout"])
-    login.assert_not_called()  # logout never needs a login
-    assert github_auth.ENV_PATH.read_text(encoding="utf-8") == "GROQ_API_KEY=k\n"
-    assert '"logged out"' in capsys.readouterr().out
+    assert "gh auth refresh -s delete_repo,workflow" in status["note"]
 
 
 # ---------------------------------------------------------------------------

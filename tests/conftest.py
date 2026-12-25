@@ -46,10 +46,12 @@ def _no_real_settings(monkeypatch, tmp_path):
     from src import action_log, bulk, github_auth, scheduler
 
     monkeypatch.setattr(github_auth, "ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(github_auth, "_gh_token", lambda: None)  # nor the real GitHub login
     # Jobs, reports and scheduler logs go to the test's temp folder, never the project
     monkeypatch.setattr(scheduler, "JOBS_PATH", tmp_path / "jobs.json")
     monkeypatch.setattr(scheduler, "SCHEDULER_LOG", tmp_path / "logs" / "scheduler.log")
     monkeypatch.setattr(bulk, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(action_log, "LOG_PATH", tmp_path / "logs" / "actions.jsonl")
-    for name in ("GITHUB_TOKEN", "GITHUB_CLIENT_ID", "GROQ_API_KEY", "GROQ_MODEL"):
+    for name in ("GITHUB_TOKEN", "GROQ_API_KEY", "GROQ_MODEL",
+                 "GEMINI_API_KEY", "GEMINI_MODEL", "AI_PROVIDER"):
         monkeypatch.delenv(name, raising=False)

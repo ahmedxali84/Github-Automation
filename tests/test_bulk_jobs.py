@@ -347,7 +347,7 @@ async def test_scheduler_runs_only_due_jobs(github, monkeypatch, capsys, tmp_pat
         Job(name="labels", command="bulk_apply_labels", args={"repos": ["app"], "dry_run": False, "confirm": True},
             schedule="every 2 hours", created_at="2025-01-01T00:00:00"),
     ])
-    with patch("src.run.start_device_flow") as login:
+    with patch("src.run.login") as login:
         await run.main_async(["scheduler"])
     login.assert_not_called()
     out = json.loads(capsys.readouterr().out)

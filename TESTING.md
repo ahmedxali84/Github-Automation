@@ -9,9 +9,8 @@ Tick each box as you go. Every write also appears in `logs/actions.jsonl` (`pyth
 ## 0. Setup
 
 - [ ] `pip install -e ".[dev]"` and `python -m pytest`: everything passes.
-- [ ] `.env` has `GITHUB_CLIENT_ID` (OAuth App with Device Flow) and `GROQ_API_KEY`.
-- [ ] `python main.py logout`, then `python main.py auth_status`: the device login starts and the browser opens.
-      Approve it. The output shows your login, scopes `delete_repo, repo, workflow` and a rate limit.
+- [ ] `.env` has a `GROQ_API_KEY` or `GEMINI_API_KEY`.
+- [ ] `gh auth login -s delete_repo,workflow`, then `python main.py auth_status`. The output shows your login, scopes `delete_repo, repo, workflow` and a rate limit.
 - [ ] `python main.py help` lists all groups. `python main.py help merge_pr` explains one command.
 
 ## 1. Repos, README, branches, files, collaborators
@@ -53,7 +52,7 @@ Tick each box as you go. Every write also appears in `logs/actions.jsonl` (`pyth
 - [ ] Make a commit (`write_file ... content="fix" message="fix: small fix"`), then `draft_changelog ME gae-test-1`
       groups it under Fixes and suggests `v0.1.1`. Type `no`.
 - [ ] `python main.py add_workflow ME gae-test-1 python-ci` writes `.github/workflows/python-ci.yml`. (If it says
-      the `workflow` scope is missing: `logout`, then log in again.)
+      the `workflow` scope is missing: `gh auth refresh -s workflow`.)
 - [ ] Add a failing test: `write_file ME gae-test-1 test_fail.py content="def test_x(): assert 1 == 2"`.
 - [ ] After a minute: `list_workflow_runs ME gae-test-1 status=failure` shows the run. `get_run ME gae-test-1 <id>`
       shows its jobs and steps.
@@ -83,21 +82,18 @@ Tick each box as you go. Every write also appears in `logs/actions.jsonl` (`pyth
 - [ ] Windows: `python main.py install_windows_task` and check Task Scheduler for `GitHubAutomationScheduler`.
       Then `install_windows_task remove=true`, and `remove_job test-summary`.
 
-## 5. Agent and GUI
+## 5. Agent and terminal prompt
 
 - [ ] `python -m src.entry` (interactive): "create repo gae-test-3 with a Python gitignore, MIT license, python CI
       and an issue for the login page". The plan shows 3–4 steps. Approve, and each step reports ✅.
 - [ ] In the same session: "now add a dev branch to it". The plan targets `gae-test-3` without asking.
 - [ ] "delete the dev branch": the plan names *Delete branch 'dev' of ME/gae-test-3* and asks for `YES`.
 - [ ] "add a branch called x": the agent asks which repository instead of guessing.
-- [ ] `python main.py` (GUI): status bar shows user, scopes, model and rate limit. The owner is prefilled, and
-      the repo dropdown lists your repositories.
-- [ ] Each tab opens and its first command's form appears. `list_repos` shows a table, and double-clicking a row
-      opens GitHub.
-- [ ] Ticking Dry run for `write_file` gives a "Dry run – nothing was changed" result.
-- [ ] Bulk tab: `bulk_apply_labels` with name pattern `gae-test-*` previews. With Dry run unticked, an Apply dialog
-      lists the repositories. Cancel stops between repositories.
-- [ ] Settings: change the theme and the default visibility. The 🌙/☀ button switches themes.
+- [ ] `gitauto` in a project folder: the header shows the folder, repository, account and model.
+- [ ] "is folder ka status batao" answers without asking anything; "push this folder" asks first, and No stops it.
+- [ ] `/` lists every command. `/list_repos` shows a table. `/create_issue` without a title asks for it.
+- [ ] `/write_file a.txt hello --dry-run` changes nothing.
+- [ ] Without `GROQ_API_KEY`: commands work, and a sentence gets matching commands suggested.
 - [ ] Assistant tab: send a request. The plan appears with Approve / Edit / Cancel, previews open in a window, and
       progress updates per step.
 

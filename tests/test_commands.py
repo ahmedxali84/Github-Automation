@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel, Field
 
 from src import cli, commands, run
-from src.commands import COMMANDS, Command, build_payload, describe_commands, get_command
+from src.commands import COMMANDS, Command, build_payload, describe_commands_compact, get_command
 from src.mcp_server import MCPServer
 
 
@@ -51,7 +51,7 @@ def test_new_command_shows_up_everywhere(monkeypatch):
     monkeypatch.setattr(commands, "COMMANDS", COMMANDS + [Command("ping", PingInput, "ping", "Ping something")])
     monkeypatch.setattr(cli, "COMMANDS", commands.COMMANDS)
 
-    assert "- ping: Ping something" in describe_commands() and "target (string, required)" in describe_commands()
+    assert "- ping(target, loud?:bool, times?:int): Ping something" in describe_commands_compact()
     args = cli.build_parser().parse_args(["ping", "x", "--loud", "--times", "3"])
     assert (args.target, args.loud, args.times) == ("x", True, 3)
     assert commands.get_command("ping").input_model is PingInput

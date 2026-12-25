@@ -60,7 +60,7 @@ async def main_async(argv: Optional[List[str]] = None) -> None:
             return
         payload.confirm = True
 
-    # Ensure we have a token – trigger device flow if missing.
+    # Logs in first when needed
     mcp = server_for(command)
     try:
         await run_and_print(mcp, command, payload, dry_run_given=bool(data.get("dry_run")), dry_run=dry_run)

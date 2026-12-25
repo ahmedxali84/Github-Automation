@@ -1,17 +1,17 @@
 import asyncio
 import json
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from pydantic import ValidationError
 
 from src.commands import (
-    COMMANDS, GROUPS, Command, build_payload, commands_in, confirm_message, execute, field_specs,
+    GROUPS, Command, build_payload, commands_in, confirm_message, execute, field_specs,
     follow_up_for, format_validation_error, get_command, to_jsonable,
 )
 from src.console import describe_error, utf8_output
 from src.mcp_server import MCPServer
-from src.github_auth import get_token, start_device_flow
+from src.github_auth import login
 
 HELP_WORDS = ("help", "--help", "-h")
 
@@ -50,7 +50,7 @@ def print_help(name: Optional[str] = None) -> None:
         return
     print("Usage: python main.py <command> <required arguments> [key=value ...] [--dry-run]")
     print("       python main.py help <command>   (details for one command)")
-    print("       python main.py                  (no arguments: start the GUI)")
+    print("       python main.py                  (no arguments: open the terminal prompt)")
     print("       --dry-run shows what a write command would do without changing anything")
     for group in GROUPS:
         print(f"\n{group}")
@@ -66,36 +66,6 @@ def parse_kwargs(tokens: List[str]) -> Dict[str, Any]:
             key, val = token.split("=", 1)
             kwargs[key] = val
     return kwargs
-
-def _prompt_interactively() -> Optional[Tuple[Command, Dict[str, Any]]]:
-    """Ask (in English) for a command and its parameters. Returns None on exit."""
-    names = [c.name for c in COMMANDS]
-    print("Enter a command (or 'exit' to quit). Available commands:")
-    print("  " + ", ".join(names))
-    while True:
-        cmd = input("Command: ").strip()
-        if cmd.lower() in ("exit", "quit"):
-            return None
-        command = get_command(cmd)
-        if command:
-            break
-        print(f"❓ Unknown command: {cmd}")
-    data: Dict[str, Any] = {}
-    for spec in field_specs(command.input_model):
-        if spec.kind == "bool":
-            hint = f"true/false, default {str(spec.default).lower()}"
-        elif spec.kind == "json":
-            hint = "JSON, optional"
-        elif spec.kind == "list":
-            hint = "comma-separated" + ("" if spec.required else ", optional")
-        elif spec.choices:
-            hint = "/".join(spec.choices) + (", optional" if spec.nullable else f", default {spec.default}")
-        else:
-            hint = "required" if spec.required else ("optional" if spec.default in (None, "") else f"default {spec.default}")
-        value = input(f"{spec.label} ({hint}): ").strip()
-        if value:
-            data[spec.name] = value
-    return command, data
 
 def ask(prompt: str) -> str:
     """input() that treats a closed stdin (scripts, scheduled runs) as "no"."""
@@ -166,14 +136,10 @@ async def run_and_print(mcp: MCPServer, command: Command, payload: Any, dry_run_
 
 
 def server_for(command: Command) -> MCPServer:
-    """A server with the saved login; local commands (logout, jobs) get one without."""
+    """A server with the saved login; local commands (jobs) get one without."""
     if command.local:
         return MCPServer.offline()
-    token = get_token()
-    if not token:
-        print("🔐  No token – starting OAuth device flow …")
-        token = start_device_flow()
-    return MCPServer(token=token)
+    return MCPServer(token=login())
 
 
 def _truthy(value: Any) -> bool:
@@ -185,34 +151,25 @@ async def main_async(argv: Optional[List[str]] = None) -> None:
     # --dry-run anywhere: show what a write command would do, change nothing
     dry_run = "--dry-run" in argv
     argv = [a for a in argv if a != "--dry-run"]
-    # ---------------------------------------------------------------------
-    # Interactive mode when no command‑line arguments are supplied.
-    # ---------------------------------------------------------------------
-    if not argv:
-        picked = _prompt_interactively()
-        if picked is None:
-            return
-        command, data = picked
-    elif argv[0] in HELP_WORDS:
+    if not argv or argv[0] in HELP_WORDS:
         print_help(argv[1] if len(argv) > 1 else None)
         return
-    else:
-        command = get_command(argv[0])
-        if command is None:
-            print(f"❓ Unknown command: {argv[0]}. Run 'python main.py help' to see all commands.")
-            return
-        # Only the flags here – "help" could be a real branch or file name
-        if any(a in ("--help", "-h") for a in argv[1:]):
-            print_help(command.name)
-            return
-        # Positional tokens (no '=') fill the required fields in order, e.g. "get_repo owner repo"
-        positional = [a for a in argv[1:] if "=" not in a]
-        data = parse_kwargs(argv[1:])
-        required = [s.name for s in field_specs(command.input_model) if s.required]
-        if len(positional) > len(required):
-            print(f"❌ Too many positional arguments for {command.name} (expected: {' '.join(required) or 'none'})")
-            return
-        data.update(zip(required, positional))
+    command = get_command(argv[0])
+    if command is None:
+        print(f"❓ Unknown command: {argv[0]}. Run 'python main.py help' to see all commands.")
+        return
+    # Only the flags here – "help" could be a real branch or file name
+    if any(a in ("--help", "-h") for a in argv[1:]):
+        print_help(command.name)
+        return
+    # Positional tokens (no '=') fill the required fields in order, e.g. "get_repo owner repo"
+    positional = [a for a in argv[1:] if "=" not in a]
+    data = parse_kwargs(argv[1:])
+    required = [s.name for s in field_specs(command.input_model) if s.required]
+    if len(positional) > len(required):
+        print(f"❌ Too many positional arguments for {command.name} (expected: {' '.join(required) or 'none'})")
+        return
+    data.update(zip(required, positional))
 
     try:
         payload = build_payload(command, data)

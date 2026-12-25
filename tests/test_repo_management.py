@@ -36,12 +36,11 @@ def test_every_command_has_a_group_and_groups_have_commands():
 
 def test_field_specs_pick_widgets():
     specs = {s.name: s for s in field_specs(get_command("upload_file").input_model)}
-    assert specs["local_path"].file and specs["local_path"].required
+    assert specs["local_path"].required
     specs = {s.name: s for s in field_specs(get_command("protect_branch").input_model)}
     assert specs["require_status_checks"].kind == "list" and specs["require_status_checks"].default == []
     assert specs["require_pr_reviews"].kind == "int" and specs["enforce_admins"].kind == "bool"
     specs = {s.name: s for s in field_specs(get_command("create_repo").input_model)}
-    assert specs["license_template"].choices_from == "list_licenses"
     assert specs["description"].multiline
     specs = {s.name: s for s in field_specs(get_command("write_file").input_model)}
     assert specs["content"].multiline

@@ -43,31 +43,30 @@ async def test_delete_repo_passes_confirm(github, mcp):
     assert "proj" not in github.repos
 
 
-async def test_token_from_env_file(github):
-    github_auth.ENV_PATH.write_text("GITHUB_TOKEN=from-dotenv\n", encoding="utf-8")
-    server = MCPServer()
-    assert server.token == "from-dotenv"
-    await server.close()
-
-
-def test_no_token_is_a_clear_error():
-    with pytest.raises(ValueError, match="GITHUB_TOKEN"):
+def test_no_login_is_a_clear_error():
+    with pytest.raises(ValueError, match="gh auth login"):
         MCPServer()
 
 
-def test_client_id_comes_from_env_file():
-    with pytest.raises(RuntimeError, match="GITHUB_CLIENT_ID"):
-        github_auth.get_client_id()
-    github_auth.ENV_PATH.write_text("GITHUB_CLIENT_ID=Iv1.abc\n", encoding="utf-8")
-    assert github_auth.get_client_id() == "Iv1.abc"
+def test_login_comes_from_the_github_cli(monkeypatch):
+    monkeypatch.setattr(github_auth, "_gh_token", lambda: "from-gh")
+    assert github_auth.login() == "from-gh"
+    monkeypatch.setenv("GITHUB_TOKEN", "from-ci")
+    assert github_auth.login() == "from-ci"
 
 
-def test_save_env_keeps_comments():
-    github_auth.ENV_PATH.write_text("# login fills this\nGITHUB_TOKEN=\nGROQ_MODEL=x\n", encoding="utf-8")
-    github_auth.store_token("tok")
-    github_auth.set_env_value("GROQ_API_KEY", "k")
+@pytest.mark.parametrize("gh, hint", [(None, "cli.github.com"), ("gh.exe", "Run: gh auth login")])
+def test_login_says_what_to_do(monkeypatch, gh, hint):
+    monkeypatch.setattr(github_auth.shutil, "which", lambda _: gh)
+    monkeypatch.setattr(github_auth.sys, "stdin", None)
+    with pytest.raises(RuntimeError, match=hint):
+        github_auth.login()
+
+
+def test_settings_keep_comments_and_order():
+    github_auth.ENV_PATH.write_text("# my keys\n# GROQ_API_KEY=old\nGROQ_API_KEY=\nGROQ_MODEL=x\n", encoding="utf-8")
+    github_auth.set_env_value("GROQ_API_KEY", "k=1")
+    github_auth.set_env_value("GEMINI_API_KEY", "g")
     assert github_auth.ENV_PATH.read_text(encoding="utf-8") == (
-        "# login fills this\nGITHUB_TOKEN=tok\nGROQ_MODEL=x\nGROQ_API_KEY=k\n"
-    )
-    github_auth.clear_token()
-    assert "GITHUB_TOKEN" not in github_auth.ENV_PATH.read_text(encoding="utf-8")
+        "# my keys\n# GROQ_API_KEY=old\nGROQ_API_KEY=k=1\nGROQ_MODEL=x\nGEMINI_API_KEY=g\n")
+    assert github_auth._setting("GROQ_API_KEY") == "k=1"

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "github-automation-engine"
 version = "1.0.0"
-description = "Automate GitHub from a desktop GUI, the command line or plain-English commands"
+description = "Automate GitHub from the terminal, with plain-language requests or commands"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{name = "huzaifaakhtar7"}]
@@ -16,7 +16,6 @@ classifiers = [
 dependencies = [
     "httpx>=0.24",
     "pydantic>=2",
-    "python-dotenv>=1.0",
     "groq>=0.9",
     "pynacl>=1.5",
     "rich>=13",

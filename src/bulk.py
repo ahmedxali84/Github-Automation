@@ -120,10 +120,8 @@ class BulkFileInput(BulkInput):
     file: Literal["license", "gitignore", "code_of_conduct", "workflow", "custom"] = Field(
         title="File", description="license, gitignore, code_of_conduct, workflow (a template) or custom (path + content)",
     )
-    license_template: str = Field("mit", title="License", description='License key, e.g. "mit"',
-                                  json_schema_extra={"choices_from": "list_licenses"})
-    gitignore_template: str = Field("Python", title=".gitignore template", description='e.g. "Python" or "Node"',
-                                    json_schema_extra={"choices_from": "list_gitignore_templates"})
+    license_template: str = Field("mit", title="License", description='License key, e.g. "mit"')
+    gitignore_template: str = Field("Python", title=".gitignore template", description='e.g. "Python" or "Node"')
     workflow_template: Literal["python-ci", "node-ci", "lint", "pages", "release-on-tag"] = Field(
         "python-ci", title="Workflow template", description="Used when file=workflow",
     )
@@ -271,7 +269,7 @@ RepoAction = Callable[[Dict[str, Any], bool], Awaitable[Tuple[str, str]]]
 
 
 class BulkMixin(ServerBase):
-    # Set by the GUI's Cancel button; checked between repositories
+    # Set to stop a run; checked between repositories
     cancel_event: Any = None
 
     async def _select_repos(self, sel: RepoSelection) -> List[Dict[str, Any]]:

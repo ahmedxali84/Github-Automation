@@ -1,6 +1,5 @@
 httpx>=0.24
 pydantic>=2
-python-dotenv>=1.0
 groq>=0.9
 pynacl>=1.5
 rich>=13

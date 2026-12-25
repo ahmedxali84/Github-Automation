@@ -1,7 +1,7 @@
-"""Command registry shared by the GUI, the CLIs and the agent.
+"""Command registry shared by the terminal prompt, the CLIs and the agent.
 
 Add a command once here – an input model plus an MCPServer method – and it
-shows up in the GUI command menu, ``python main.py <command>``,
+shows up in the terminal prompt, ``python main.py <command>``,
 ``python -m src.cli`` and the agent's tool list.
 """
 import types
@@ -101,7 +101,7 @@ from src.releases import (
     VersionInput,
 )
 
-# GUI tabs / help sections, in display order
+# Help sections, in display order
 GROUPS = ("Repos", "README", "Branches", "Files", "Collaborators", "Issues", "Pull Requests", "Releases", "Actions",
           "Bulk", "Jobs")
 
@@ -124,7 +124,7 @@ class Command:
     # Command offered next with the result's follow_up_args(), e.g. draft_issue -> create_issue.
     # Front ends show the result and ask before running it.
     follow_up: Optional[str] = None
-    # Runs without a GitHub login (e.g. logout)
+    # Runs without a GitHub login (e.g. list_jobs)
     local: bool = False
     # Bulk/housekeeping: runs as a dry run first, shows the per-repo preview, then asks before applying
     preview: bool = False
@@ -183,7 +183,6 @@ COMMANDS: List[Command] = [
     Command("set_topics", SetTopicsInput, "set_topics", "Replace a repository's topics with the given list"),
     Command("auth_status", NoInput, "auth_status", "Show the logged-in user, token scopes and remaining API rate limit",
             names=("whoami",)),
-    Command("logout", NoInput, "logout", "Log out: remove the saved GitHub token from .env", local=True),
     Command("list_gitignore_templates", NoInput, "list_gitignore_templates", "List GitHub's .gitignore templates"),
     Command("list_licenses", NoInput, "list_licenses", "List the license templates GitHub offers"),
     # Branches ------------------------------------------------------------
@@ -464,10 +463,7 @@ class FieldSpec:
     choices: Optional[List[str]]
     nullable: bool
     multiline: bool
-    gui_default: Any
     secret: bool = False  # never shown, logged or sent to the LLM
-    file: bool = False  # a path on this computer (GUI file picker)
-    choices_from: Optional[str] = None  # command whose result fills a GUI dropdown
 
 
 _UNION_TYPES = (Union, getattr(types, "UnionType", Union))
@@ -512,9 +508,6 @@ def field_specs(model: Type[BaseModel]) -> List[FieldSpec]:
             choices=choices,
             nullable=nullable,
             multiline=bool(extra.get("multiline")),
-            gui_default=extra.get("gui_default", default),
-            file=bool(extra.get("file")),
-            choices_from=extra.get("choices_from"),
             secret=bool(extra.get("secret")),
         ))
     return specs
@@ -615,7 +608,7 @@ MAX_LLM_DESCRIPTION = 90
 def describe_commands_compact() -> str:
     """Short tool list for the agent: one line per command.
 
-    The full list (describe_commands) is ~11,000 tokens – more than Groq's free tier allows per minute.
+    Full field docs would be ~11,000 tokens – more than Groq's free tier allows per minute.
     """
     tags = {"bool": ":bool", "int": ":int", "list": ":list", "json": ":json", "str": ""}
     lines = [
@@ -640,18 +633,4 @@ def describe_commands_compact() -> str:
         if len(description) > MAX_LLM_DESCRIPTION:
             description = description[:MAX_LLM_DESCRIPTION].rsplit(" ", 1)[0] + "…"
         lines.append(f"- {command.name}({', '.join(args)}){flags}: {description}")
-    return "\n".join(lines)
-
-
-def describe_commands() -> str:
-    """Tool documentation for the LLM, generated from the input models."""
-    type_names = {"bool": "boolean", "int": "integer", "str": "string", "list": "list of strings", "json": "JSON"}
-    lines = []
-    for command in COMMANDS:
-        lines.append(f"- {command.name}: {command.description}"
-                     + (" (destructive – the user must confirm)" if command.destructive else ""))
-        for spec in field_specs(command.input_model):
-            type_name = " | ".join(f'"{c}"' for c in spec.choices) if spec.choices else type_names[spec.kind]
-            status = "required" if spec.required else f"optional, default {spec.default!r}"
-            lines.append(f"    {spec.name} ({type_name}, {status}): {spec.help}")
     return "\n".join(lines)

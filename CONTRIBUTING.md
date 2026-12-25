@@ -11,7 +11,7 @@ pip install -e ".[dev]"
 copy .env.example .env          # macOS/Linux: cp .env.example .env
 ```
 
-You only need a real `.env` (OAuth Client ID, Groq key) to use the app, not to run the tests.
+You only need a real `.env` (with a Groq or Gemini key) and `gh auth login` to use the app, not to run the tests.
 
 ## Run the tests
 
@@ -25,7 +25,7 @@ CI runs the suite on Python 3.10 and 3.12, so avoid syntax newer than 3.10.
 
 ## Adding a command
 
-1. Add a pydantic input model. Its field titles and descriptions become the GUI labels, CLI help and agent docs.
+1. Add a pydantic input model. Its field titles and descriptions become the prompt labels, CLI help and agent docs.
 2. Add an `async` method on `MCPServer` or one of its mixins (`src/issues.py`, `src/pulls.py`, …). Every GitHub
    call goes through `self.client` (`GitHubClient`: retries, rate limits, pagination).
 3. Register it in `COMMANDS` (`src/commands.py`) with its `group`. A destructive command sets `destructive=True`,

@@ -9,14 +9,14 @@ from src.github_client import GitHubClient, MissingScopeError, missing_scopes
 
 
 def _split_list(value: Any) -> Any:
-    # "a, b,c" (CLI, GUI, LLM) -> ["a", "b", "c"]
+    # "a, b,c" (CLI, prompt, LLM) -> ["a", "b", "c"]
     if isinstance(value, str):
         return [part.strip() for part in value.split(",") if part.strip()]
     return value
 
 
 def _parse_json(value: Any) -> Any:
-    # JSON fields arrive as text from the CLI and GUI; empty text means "not given"
+    # JSON fields arrive as text from the CLI and prompt; empty text means "not given"
     if isinstance(value, str):
         return json.loads(value) if value.strip() else None
     return value

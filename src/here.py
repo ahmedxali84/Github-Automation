@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src import run
 from src.commands import build_payload, execute, field_specs, get_command
 from src.console import describe_error, utf8_output
-from src.github_auth import get_token, start_device_flow
+from src.github_auth import get_token, login
 from src.mcp_server import MCPServer
 from src.readme_generator import SAFE_ENV_TEMPLATES, SECRET_PATTERNS
 
@@ -53,7 +53,7 @@ LOCAL_COMMANDS = {"status", "push", "pull", "clone", "link", "invite", "team", "
 PERMISSIONS = ["pull", "triage", "push", "maintain", "admin"]
 
 
-# The AI prompt has its own look: no login notes, and git's output only when something fails
+# The AI prompt has its own look: git's output is shown only when something fails
 quiet = False
 
 
@@ -109,12 +109,12 @@ def git_online(root: Path, *args: str) -> int:
     The login goes to git through the environment: not on the command line, not saved in the project.
     """
     env = dict(os.environ)
-    token = find_token()
+    token = get_token()
     if token:
-        login = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        credentials = base64.b64encode(f"x-access-token:{token}".encode()).decode()
         count = int(env.get("GIT_CONFIG_COUNT") or 0)
         env[f"GIT_CONFIG_KEY_{count}"] = "http.https://github.com/.extraheader"
-        env[f"GIT_CONFIG_VALUE_{count}"] = f"Authorization: Basic {login}"
+        env[f"GIT_CONFIG_VALUE_{count}"] = f"Authorization: Basic {credentials}"
         env["GIT_CONFIG_COUNT"] = str(count + 1)
     if quiet:
         done = subprocess.run(["git", *args], cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True,
@@ -151,29 +151,11 @@ def linked_folder() -> Folder:
 # ---------------------------------------------------------------------------
 # Login
 # ---------------------------------------------------------------------------
-def find_token() -> Optional[str]:
-    """The saved login, else the GitHub CLI's (kept in memory only)."""
-    token = get_token()
-    if token or not shutil.which("gh"):
-        return token
-    done = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True)
-    token = done.stdout.strip()
-    if done.returncode or not token:
-        return None
-    os.environ["GITHUB_TOKEN"] = token  # this process only; later commands find it here
-    if not quiet:
-        print("🔑 Using your GitHub CLI (gh) login.")
-    return token
-
-
 def server() -> MCPServer:
-    token = find_token()
-    if not token:
-        try:
-            token = start_device_flow()
-        except RuntimeError as exc:
-            raise HereError(f"Not logged in to GitHub. Easiest: run 'gh auth login'.\n   ({exc})") from exc
-    return MCPServer(token=token)
+    try:
+        return MCPServer(token=login())
+    except RuntimeError as exc:
+        raise HereError(str(exc)) from exc
 
 
 async def call(name: str, data: Dict[str, Any]) -> Any:
@@ -365,7 +347,7 @@ async def do_link(args: argparse.Namespace) -> None:
 async def refresh_link() -> None:
     """After a rename on GitHub, point this folder at the new name (a new repository could take the old one)."""
     folder = current_folder()
-    if not folder.linked or not find_token():
+    if not folder.linked or not get_token():
         return
     try:
         info = await call("get_repo", {"owner": folder.owner, "repo": folder.repo})
@@ -489,7 +471,7 @@ async def dispatch(argv: List[str]) -> None:
         return
     argv = with_repo(argv)
     if not command.local and not any(a in ("--help", "-h") for a in argv):
-        await server().close()  # finds the login, so run.py does too
+        login()  # before run.py asks anything
     await run.main_async(argv)
     if command.name == "update_repo":
         await refresh_link()

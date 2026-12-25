@@ -39,7 +39,7 @@ TOPIC_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,49}$")
 
 
 # ------------------------------------------------------------
-# MCP tool input models. Titles/descriptions double as GUI labels,
+# MCP tool input models. Titles/descriptions double as prompt labels,
 # CLI help and the tool docs the agent sends to the LLM.
 # ------------------------------------------------------------
 class CreateRepoInput(BaseModel):
@@ -57,11 +57,9 @@ class CreateRepoInput(BaseModel):
     )
     gitignore_template: Optional[str] = Field(
         None, title=".gitignore template (optional)", description='GitHub .gitignore template, e.g. "Python" or "Node"',
-        json_schema_extra={"choices_from": "list_gitignore_templates"},
     )
     license_template: Optional[str] = Field(
         None, title="License (optional)", description='License key, e.g. "mit" or "apache-2.0"',
-        json_schema_extra={"choices_from": "list_licenses"},
     )
 
 class CreateRepoOutput(BaseModel):
@@ -190,7 +188,7 @@ class WriteFileInput(RepoIdentifier):
     branch: Optional[str] = _branch_field("Branch to commit to")
 
 class UploadFileInput(RepoIdentifier):
-    local_path: str = Field(title="Local file", description="File on this computer to upload", json_schema_extra={"file": True})
+    local_path: str = Field(title="Local file", description="File on this computer to upload")
     repo_path: Optional[str] = Field(None, title="Path in repo (optional)", description="Where to put it; empty = the file name in the root")
     message: Optional[str] = Field(None, title="Commit message (optional)", description='Empty = "Upload <path>"')
     branch: Optional[str] = _branch_field("Branch to commit to")
@@ -238,15 +236,14 @@ def fill_license(body: str, owner: str) -> str:
 # ------------------------------------------------------------
 class MCPServer(AccountMixin, IssuesMixin, PullsMixin, ReleasesMixin, ActionsMixin, BulkMixin, SchedulerMixin):
     def __init__(self, token: Optional[str] = None):
-        # Token from the argument, the GITHUB_TOKEN env variable, or .env
         self.token = token or get_token()
         if not self.token:
-            raise ValueError("No GitHub token: log in first or set GITHUB_TOKEN in .env")
+            raise ValueError("Not logged in to GitHub. Run: gh auth login")
         self.client = GitHubClient(self.token)
 
     @classmethod
     def offline(cls) -> "MCPServer":
-        """A server for local commands (logout, scheduler jobs) that never call GitHub."""
+        """A server for local commands (scheduler jobs) that never call GitHub."""
         server = cls.__new__(cls)
         server.token, server.client = None, None
         return server

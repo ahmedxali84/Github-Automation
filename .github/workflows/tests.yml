@@ -28,5 +28,4 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Run tests
-        # No display on the runner: the GUI tests skip themselves
         run: python -m pytest -q

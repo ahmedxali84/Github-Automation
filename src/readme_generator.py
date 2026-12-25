@@ -147,7 +147,6 @@ class GenerateReadmeInput(BaseModel):
     folder_readmes: bool = Field(
         True, title="AI: also write a README in every code folder (slow on Groq free tier)",
         description="AI mode only: also write a README in every code folder (one LLM call each)",
-        json_schema_extra={"gui_default": False},
     )
     overwrite_existing: bool = Field(False, title="Overwrite existing", description="Replace READMEs that already exist")
     create_pr: bool = Field(False, title="Create PR", description="Open a pull request instead of committing to the branch")
