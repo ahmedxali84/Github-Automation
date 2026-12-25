@@ -154,3 +154,22 @@ async def test_retries_5xx_for_safe_methods_only():
     assert client2.sleeps == []
     await client.close()
     await client2.close()
+
+
+async def test_renamed_repository_is_followed_with_method_and_body():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.url.path, request.content, request.headers.get("Authorization")))
+        if "/repos/me/old" in request.url.path:
+            status = 301 if request.method == "GET" else 307
+            url = str(request.url).replace("/repos/me/old", "/repositories/7")
+            return httpx.Response(status, headers={"Location": url}, json={"message": "Moved", "url": url})
+        return httpx.Response(200, json=[{"path": "LICENSE"}] if request.method == "GET" else {"commit": {}})
+
+    client = GitHubClient(token="t", transport=httpx.MockTransport(handler))
+    assert [f.path for f in await client.list_files("me", "old")] == ["LICENSE"]
+    await client.delete_file("me", "old", "LICENSE", "abc", "Delete LICENSE")
+    assert seen[-1][:2] == ("DELETE", "/repositories/7/contents/LICENSE")
+    assert b"abc" in seen[-1][2] and seen[-1][3]
+    await client.close()

@@ -5,7 +5,7 @@ All notable changes to this project. Versions follow [semantic versioning](https
 ## Unreleased
 
 ### Added
-- `gitauto` (`src/here.py`, AI prompt in `src/chat.py`): push, pull, clone, invite and every other command for the project in the current folder.
+- `gitauto` (`src/here.py`, AI prompt in `src/chat.py`, its look in `src/ui.py`): push, pull, clone, invite and every other command for the project in the current folder.
 - `docs/DEMO.md`: a 9-minute class demo in 8 scenes with presenters, exact commands, GUI alternatives, expected
   results, a backup plan and cleanup, rehearsed once on real GitHub (timings in the file); demo files in `docs/demo/`.
 

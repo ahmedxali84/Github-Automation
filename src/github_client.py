@@ -227,6 +227,7 @@ class GitHubClient:
         self.rate_remaining: Optional[int] = None
         self.rate_limit: Optional[int] = None
         self.client = httpx.AsyncClient(base_url=self.base_url, headers=self.headers, timeout=30.0,
+                                        follow_redirects=True,  # GitHub redirects the old name of a renamed repository
                                         transport=transport, verify=_ssl_context())
         self._sleep = asyncio.sleep
 

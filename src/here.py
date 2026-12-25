@@ -53,6 +53,10 @@ LOCAL_COMMANDS = {"status", "push", "pull", "clone", "link", "invite", "team", "
 PERMISSIONS = ["pull", "triage", "push", "maintain", "admin"]
 
 
+# The AI prompt has its own look: no login notes, and git's output only when something fails
+quiet = False
+
+
 class HereError(Exception):
     """A problem the user can fix; the message says how."""
 
@@ -112,6 +116,12 @@ def git_online(root: Path, *args: str) -> int:
         env[f"GIT_CONFIG_KEY_{count}"] = "http.https://github.com/.extraheader"
         env[f"GIT_CONFIG_VALUE_{count}"] = f"Authorization: Basic {login}"
         env["GIT_CONFIG_COUNT"] = str(count + 1)
+    if quiet:
+        done = subprocess.run(["git", *args], cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace")
+        if done.returncode:
+            print((done.stderr or done.stdout).strip())
+        return done.returncode
     sys.stdout.flush()
     return subprocess.run(["git", *args], cwd=root, env=env).returncode
 
@@ -151,7 +161,8 @@ def find_token() -> Optional[str]:
     if done.returncode or not token:
         return None
     os.environ["GITHUB_TOKEN"] = token  # this process only; later commands find it here
-    print("🔑 Using your GitHub CLI (gh) login.")
+    if not quiet:
+        print("🔑 Using your GitHub CLI (gh) login.")
     return token
 
 
@@ -351,6 +362,20 @@ async def do_link(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 # Status and collaborators
 # ---------------------------------------------------------------------------
+async def refresh_link() -> None:
+    """After a rename on GitHub, point this folder at the new name (a new repository could take the old one)."""
+    folder = current_folder()
+    if not folder.linked or not find_token():
+        return
+    try:
+        info = await call("get_repo", {"owner": folder.owner, "repo": folder.repo})
+    except Exception:
+        return  # offline or no access: the command itself will explain
+    if (info.owner.lower(), info.name.lower()) != (folder.owner.lower(), folder.repo.lower()):
+        git(folder.root, "remote", "set-url", "origin", repo_url(info.owner, info.name))
+        print(f"🔗 The repository is now called {info.owner}/{info.name}; this folder follows it.")
+
+
 async def do_status(args: argparse.Namespace) -> None:
     folder = current_folder()
     print(f"📁 Folder: {folder.root}")
@@ -466,6 +491,8 @@ async def dispatch(argv: List[str]) -> None:
     if not command.local and not any(a in ("--help", "-h") for a in argv):
         await server().close()  # finds the login, so run.py does too
     await run.main_async(argv)
+    if command.name == "update_repo":
+        await refresh_link()
 
 
 def split_line(line: str) -> List[str]:

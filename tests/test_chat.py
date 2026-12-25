@@ -6,7 +6,7 @@ import groq
 import httpx
 import pytest
 
-from src import chat, github_auth, here
+from src import chat, github_auth, here, ui
 from tests.test_here import bare, project, published, sh  # noqa: F401 – project is a fixture
 
 
@@ -26,6 +26,11 @@ def scripted(*replies):
 
 def tool_results(session):
     return [m["content"] for m in session.history if m["role"] == "tool"]
+
+
+@pytest.fixture(autouse=True)
+def _reset_quiet(monkeypatch):
+    monkeypatch.setattr(here, "quiet", False)
 
 
 @pytest.fixture
@@ -49,8 +54,10 @@ async def test_push_then_invite_in_one_request(project, github, answer, capsys):
 
 async def test_declined_change_does_nothing(project, github, answer):  # noqa: F811
     answer("n")
-    session = scripted(calls("push", message="x"), says("ok"))
+    # Asked once: a second push from the LLM would need an answer that is not there
+    session = scripted(calls("push", message="x"), calls("push", message="again"))
     await session.handle("push")
+    assert len(tool_results(session)) == 1
     assert github.repos == {} and not (project / ".git").exists()
     assert "DECLINED" in tool_results(session)[0]
 
@@ -145,6 +152,17 @@ async def test_prompt_asks_for_the_key_once(project, github, answer, monkeypatch
     assert github_auth._setting("GROQ_API_KEY") == "gsk_test"
 
 
+async def test_a_failed_push_tells_the_user_and_the_llm_why(project, github, answer, monkeypatch, capsys):  # noqa: F811
+    remote = await published(project)
+    remote.rename(remote.with_name("gone"))
+    monkeypatch.setattr(here, "quiet", True)
+    answer("y")
+    session = scripted(calls("push", message="x"), says("ok"))
+    await session.handle("push")
+    assert "Upload failed" in tool_results(session)[0]
+    assert "does not" in capsys.readouterr().out
+
+
 async def test_words_go_to_the_ai_and_commands_do_not(project, github, monkeypatch, capsys):  # noqa: F811
     seen = []
 
@@ -159,3 +177,34 @@ async def test_words_go_to_the_ai_and_commands_do_not(project, github, monkeypat
         await here.dispatch(["psuh"])
     assert seen == ["is folder ko push karo", "ali ko invite karo"]
     assert here.LOCAL_COMMANDS == set(here.build_parser()._subparsers._group_actions[0].choices)
+
+
+async def test_rename_moves_the_folder_along_and_file_changes_ask_for_a_pull(project, github, answer):  # noqa: F811
+    await published(project)
+    github.repos["app"].files["LICENSE"] = "MIT"
+    answer("YES", "y")
+    session = scripted(calls("github", command="delete_file", args={"path": "LICENSE"}),
+                       calls("github", command="update_repo", args={"new_name": "better"}), says("ok"))
+    await session.handle("remove the license and rename")
+    assert "LICENSE" not in github.repos.get("better", github.repos.get("app")).files
+    assert "Call pull next" in tool_results(session)[0]
+
+
+async def test_refresh_link_uses_the_new_name(project, github, monkeypatch):  # noqa: F811
+    await published(project)
+
+    async def renamed(name, data):
+        return SimpleNamespace(owner="me", name="better")
+
+    monkeypatch.setattr(here, "call", renamed)
+    await here.refresh_link()
+    assert here.current_folder().repo == "better"
+
+
+@pytest.mark.parametrize("width, big", [(100, True), (40, False)])
+def test_header_shows_the_name_big_when_it_fits(monkeypatch, capsys, width, big):
+    monkeypatch.setattr(ui, "console", ui.Console(width=width))
+    ui.header("C:/work/shop", "me/shop", "me", "m")
+    out = capsys.readouterr().out
+    assert ("██████╗" in out) is big and ("G I T A U T O" in out) is not big
+    assert "project" in out and max(map(len, out.splitlines())) <= width
