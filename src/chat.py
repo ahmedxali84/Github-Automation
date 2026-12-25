@@ -487,7 +487,7 @@ LOCAL = {  # name -> (what to ask for when it is missing, description)
 }
 SESSION = {
     "help": "examples; /help <command> explains one command", "commands": "every command, by group",
-    "menu": "number menu", "clear": "start a new conversation", "key": "enter a Groq or Gemini API key", "exit": "quit",
+    "menu": "number menu", "clear": "start a new conversation", "key": "enter an AI key: Claude, OpenAI, Groq or Gemini", "exit": "quit",
 }
 
 
@@ -638,14 +638,16 @@ def explain_llm_error(exc: BaseException) -> str:
     name = llm.NAMES[exc.provider]
     if exc.kind == "key":
         return f"{name} did not accept the API key. Type /key to enter a new one."
+    if exc.kind == "credit":
+        return f"Your {name} account has no credit left, or reached its spending limit. Add credit on the {name} website, or type /key to use another key."
     if exc.kind == "network":
         return f"Could not reach {name}. Check your internet connection."
     if exc.kind == "limit":
         seconds = exc.retry_after
         wait = f"{round(seconds / 60)} minutes" if seconds >= 90 else f"{round(seconds)} seconds"
-        limit = f"today's free {name} limit is" if exc.daily else f"{name}'s limit per minute is"
-        other = {"groq": "gemini", "gemini": "groq"}[exc.provider]
-        more = "" if other in llm.providers() else f" A free {llm.NAMES[other]} key gives you more: type /key."
+        limit = f"today's {'free ' if exc.provider in llm.FREE else ''}{name} limit is" if exc.daily else f"{name}'s limit per minute is"
+        other = next((p for p in llm.FREE if p not in llm.providers()), None)
+        more = "" if not other else f" A free {llm.NAMES[other]} key gives you more: type /key."
         # Gemini names a short delay even when the day is used up
         when = "later today or tomorrow" if exc.daily and exc.provider == "gemini" else f"in about {wait}"
         return f"The AI is resting: {limit} used up. It can answer again {when}.{more}"
@@ -662,9 +664,9 @@ def without_ai(request: str = "") -> None:
 
 
 def ask_key() -> bool:
-    print("The AI needs your own free API key, from Groq or Gemini:\n"
-          f"  Groq    {llm.KEY_PAGES['groq']}\n"
-          f"  Gemini  {llm.KEY_PAGES['gemini']}\n"
+    print("The AI needs your own API key. One is enough:\n"
+          + "".join(f"  {llm.NAMES[p]:<7} {'paid' if p in llm.PAID else 'free'}  {llm.KEY_PAGES[p]}\n"
+                    for p in llm.FREE + llm.PAID) +
           "Paste it here (right-click pastes; it stays invisible) and press Enter.\n"
           "Or just press Enter to work without AI, with commands.")
     try:
@@ -675,10 +677,13 @@ def ask_key() -> bool:
         return False
     provider = llm.provider_of_key(key)
     if not provider or not key.isprintable() or " " in key:
-        ui.error("That is not a Groq key (gsk_...) or a Gemini key (AIza... or AQ....). Nothing was saved.")
+        ui.error("That is not a Groq key (gsk_...), Gemini key (AIza... or AQ....), Claude key (sk-ant-...) or "
+                 "OpenAI key (sk-...). Nothing was saved.")
         return False
     set_env_value(f"{provider.upper()}_API_KEY", key)
     ui.info(f"{llm.NAMES[provider]} key saved in .env.")
+    if provider in llm.PAID:
+        ui.info(f"  {llm.NAMES[provider]} bills your account for every request.")
     return True
 
 

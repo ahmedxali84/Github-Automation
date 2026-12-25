@@ -5,6 +5,7 @@ All notable changes to this project. Versions follow [semantic versioning](https
 ## Unreleased
 
 ### Added
+- Paid AI keys: Claude (`ANTHROPIC_API_KEY`) and OpenAI (`OPENAI_API_KEY`), used first when they are in `.env`.
 - Gemini next to Groq: every user puts their own key(s) in `.env`; models take over from each other at their limits.
 - `gitauto` (`src/here.py`, AI prompt in `src/chat.py`, its look in `src/ui.py`): push, pull, clone, invite and every other command for the project in the current folder.
 - `docs/DEMO.md`: a 9-minute class demo in 8 scenes with presenters, exact commands, GUI alternatives, expected

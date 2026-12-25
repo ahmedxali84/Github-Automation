@@ -1,6 +1,7 @@
 httpx>=0.24
 pydantic>=2
 groq>=0.9
+anthropic>=2.5
 pynacl>=1.5
 rich>=13
 prompt_toolkit>=3.0.52

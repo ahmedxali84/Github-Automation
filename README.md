@@ -5,7 +5,7 @@
 
 Manage your GitHub account from the terminal, in your own words or with commands. It covers repositories,
 branches, files, collaborators, issues, pull requests, releases, GitHub Actions and secrets. It also runs bulk
-changes across many repositories and housekeeping jobs on a schedule. AI features (Groq LLM) write READMEs, issues,
+changes across many repositories and housekeeping jobs on a schedule. AI features (Claude, OpenAI, Groq or Gemini) write READMEs, issues,
 pull request descriptions, code reviews, release notes and CI failure explanations.
 
 All **107 commands** are defined once in a command registry (`src/commands.py`). Each one appears automatically
@@ -98,7 +98,7 @@ To build it yourself: `pip install -e ".[dev]"`, then `powershell -File scripts/
 ## Install
 
 Requirements: Python 3.10 or newer, Git, the [GitHub CLI](https://cli.github.com), a GitHub account,
-and optionally a free [Groq](https://console.groq.com/keys) or [Gemini](https://aistudio.google.com/apikey) API key for
+and optionally an AI key: a free [Groq](https://console.groq.com/keys) or [Gemini](https://aistudio.google.com/apikey) API key for
 the AI features.
 
 ```bash
@@ -120,6 +120,10 @@ GROQ_API_KEY=
 GROQ_MODEL=openai/gpt-oss-120b
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.8-flash
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-opus-5-6
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-6.2-sol
 AI_PROVIDER=
 ```
 
@@ -127,11 +131,16 @@ AI_PROVIDER=
 | --- | --- |
 | `GROQ_API_KEY` | Your own [Groq key](https://console.groq.com/keys). One AI key is enough, and only for AI features. `/key` in the terminal prompt saves it too. |
 | `GEMINI_API_KEY` | Your own [Gemini key](https://aistudio.google.com/apikey), instead of or next to Groq. With both, one takes over when the other reaches its limit. |
+| `ANTHROPIC_API_KEY` | Paid, optional: your own [Claude key](https://platform.claude.com/settings/keys). A paid key goes before the free ones. |
+| `OPENAI_API_KEY` | Paid, optional: your own [OpenAI key](https://platform.openai.com/api-keys). |
+| `ANTHROPIC_MODEL` | Optional; defaults to `claude-opus-5-6` (needs 30-day data retention on the account). |
+| `OPENAI_MODEL` | Optional; defaults to `gpt-6.2-sol`. |
 | `GROQ_MODEL` | Optional; defaults to `openai/gpt-oss-120b`. |
 | `GEMINI_MODEL` | Optional; defaults to `gemini-3.8-flash`. |
-| `AI_PROVIDER` | Optional, with both keys: `groq` or `gemini` goes first. |
+| `AI_PROVIDER` | Optional, with several keys: `claude`, `openai`, `groq` or `gemini` goes first. |
 
-Real environment variables take priority over `.env`. `.env` is gitignored: never commit it.
+Real environment variables take priority over `.env`, except for the paid keys and their models: those are read only
+from `.env`, so a key meant for another program is never billed by accident. `.env` is gitignored: never commit it.
 
 ### GitHub login
 
@@ -305,7 +314,7 @@ one; required values that are missing are asked for:
 > /commands                  every command, by group
 ```
 
-The AI needs your own `GROQ_API_KEY` or `GEMINI_API_KEY`; the prompt asks for one the first time. It reads freely (except files that look like
+The AI needs your own key (Groq, Gemini, Claude or OpenAI); the prompt asks for one the first time. It reads freely (except files that look like
 secrets), asks before every change, and wants a typed `YES` for destructive ones.
 
 New files that look like secrets
@@ -398,7 +407,7 @@ command can only be scheduled with `"confirm": true` in its arguments. The sched
 │   ├── common.py             # Shared input-model building blocks
 │   ├── github_client.py      # Async REST client: retries, rate limits, pagination, scopes
 │   ├── github_auth.py        # GitHub CLI login and .env settings
-│   ├── llm.py                # Groq client and helpers
+│   ├── llm.py                # Claude, OpenAI, Groq and Gemini behind one function
 │   ├── readme_generator.py, repo_scanner.py
 │   └── templates/workflows/  # Workflow templates for add_workflow
 ├── tests/                    # pytest suite with an in-memory fake GitHub
