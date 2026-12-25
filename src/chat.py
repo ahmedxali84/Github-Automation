@@ -43,7 +43,7 @@ CHANGES_FILES = {"write_file", "upload_file", "delete_file", "add_workflow", "ge
 SYSTEM = """You are gitauto, an assistant in the user's terminal. You do Git and GitHub work on the project in the \
 current folder by calling tools.
 
-- First decide: is the user asking a question or asking for work? For a question, only use tools that read, then answer in words. Never call push, pull, clone, link, switch_branch, invite or a changing github command unless the user clearly asked for that action. "Are you connected to GitHub?" / "github se connect ho?" / "kis account se?" are questions: call account and answer. If you are not sure what the user wants, ask.
+- First decide: is the user asking a question or asking for work? For a question, only use tools that read, then answer in words. Never call push, pull, clone, link, unlink, switch_branch, invite or a changing github command unless the user clearly asked for that action. "Are you connected to GitHub?" / "github se connect ho?" / "kis account se?" are questions: call account and answer. If you are not sure what the user wants, ask.
 - Do the work with tools; do not tell the user to run commands you can run yourself.
 - Answer in the user's language and script (Roman Urdu in, Roman Urdu out). Short plain text, no Markdown tables.
 - "this project / folder / repo" is the current folder. Its repository is filled in for you: leave owner and repo out \
@@ -81,6 +81,7 @@ TOOLS = [
     _tool("pull", "Get the latest changes from GitHub into this folder"),
     _tool("clone", "Download a repository into this folder and continue there", {"repo": _REPO}, "repo"),
     _tool("link", "Connect this folder to an existing GitHub repository", {"repo": _REPO}, "repo"),
+    _tool("unlink", "Disconnect this folder from its repository, deleting nothing. To change repository: unlink, then link"),
     _tool("switch_branch", "Switch the local branch, or create it",
           {"name": _STR, "create": {"type": "boolean"}}, "name"),
     _tool("invite", "Invite collaborators to this folder's repository",
@@ -347,6 +348,14 @@ class Chat:
         await allow(f"Connect {here.current_folder().root} to {repo}?")
         return await self._local(here.do_link, repo=repo)
 
+    async def tool_unlink(self) -> str:
+        folder = here.current_folder()
+        if folder.remote:  # else do_unlink explains it
+            ui.tool("Disconnect")
+            name = f"{folder.owner}/{folder.repo}" if folder.linked else folder.remote
+            await allow(f"Disconnect {folder.root} from {name}? Files, commits and the online repository stay.")
+        return await self._local(here.do_unlink)
+
     async def tool_switch_branch(self, name: str, create: bool = False) -> str:
         folder = here.current_folder()
         if not folder.has_git:
@@ -478,6 +487,7 @@ LOCAL = {  # name -> (what to ask for when it is missing, description)
     "pull": ("", "Get the latest changes from GitHub"),
     "clone": ("Repository (owner/repo or link)", "Download a repository into this folder"),
     "link": ("Repository (owner/repo or link)", "Connect this folder to an existing repository"),
+    "unlink": ("", "Disconnect this folder from its repository; nothing is deleted"),
     "branch": ("Branch name", "Switch to a branch, or create it"),
     "invite": ("GitHub username(s)", "Invite collaborators; permission=pull for read only"),
     "team": ("", "Collaborators and pending invitations"),
@@ -571,8 +581,8 @@ async def run_local(chat: "Chat", name: str, words: List[str]) -> None:
         users = [u for w in words if "=" not in w for u in w.split(",") if u]
         shown = await chat.tool_invite(users, permission)
         shown = shown if shown.startswith("ERROR") else ""
-    elif name == "team":
-        await chat.tool_team()
+    elif name in ("team", "unlink"):
+        await getattr(chat, f"tool_{name}")()
     else:
         shown = await getattr(chat, f"tool_{name}")()
     if shown.startswith("ERROR"):
@@ -620,6 +630,7 @@ HINTS = {
     "delete_file": "delete hata hatao hatado remove file license", "list_repos": "repos repositories",
     "branch": "branch", "create_release": "release", "remove_collaborator": "remove nikal nikalo collaborator",
     "update_repo": "rename naam private public description", "account": "account connect login",
+    "unlink": "unlink disconnect", "link": "link connect",
 }
 
 

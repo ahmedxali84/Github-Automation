@@ -5,6 +5,8 @@ All notable changes to this project. Versions follow [semantic versioning](https
 ## Unreleased
 
 ### Added
+- `gitauto unlink`: disconnect a folder from its repository, so it can be linked to another one. Nothing is deleted.
+- Install without a clone (`uv tool install git+https://...`); settings are then in `~/.gitauto` and survive updates.
 - Paid AI keys: Claude (`ANTHROPIC_API_KEY`) and OpenAI (`OPENAI_API_KEY`), used first when they are in `.env`.
 - Gemini next to Groq: every user puts their own key(s) in `.env`; models take over from each other at their limits.
 - `gitauto` (`src/here.py`, AI prompt in `src/chat.py`, its look in `src/ui.py`): push, pull, clone, invite and every other command for the project in the current folder.

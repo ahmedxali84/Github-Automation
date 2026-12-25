@@ -3,8 +3,8 @@
 ## Setup
 
 ```bash
-git clone https://github.com/huzaifaakhtar7/GitHub-Automations.git
-cd GitHub-Automations
+git clone https://github.com/ahmedxali84/Github-Automation.git
+cd Github-Automation
 python -m venv .venv
 .venv\Scripts\activate          # Windows; macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"

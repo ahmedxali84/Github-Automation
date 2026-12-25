@@ -1,6 +1,6 @@
 # GitHub Automation Engine
 
-[![Tests](https://github.com/huzaifaakhtar7/GitHub-Automations/actions/workflows/tests.yml/badge.svg)](https://github.com/huzaifaakhtar7/GitHub-Automations/actions/workflows/tests.yml)
+[![Tests](https://github.com/ahmedxali84/Github-Automation/actions/workflows/tests.yml/badge.svg)](https://github.com/ahmedxali84/Github-Automation/actions/workflows/tests.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 
 Manage your GitHub account from the terminal, in your own words or with commands. It covers repositories,
@@ -16,7 +16,7 @@ in the terminal prompt (`gitauto`), both CLIs (`python main.py help`) and the pl
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Evaluation](#evaluation)
-- [Download (Windows)](#download-windows)
+- [Windows .exe](#windows-exe)
 - [Install](#install)
 - [Configuration (.env)](#configuration-env)
 - [Command line](#command-line)
@@ -84,16 +84,15 @@ on 30 tasks with real LLM calls against an in-memory GitHub. Full method, every 
 Both succeeded equally often; the agent's confirmations and multi-step text flow are where it differs.
 Its one unconfirmed risky action – making a repository public – is a gap the evaluation found.
 
-## Download (Windows)
+## Windows .exe
 
-Each [release](https://github.com/huzaifaakhtar7/GitHub-Automations/releases/latest) has
-**`github-automation-cli.exe`**, which needs no Python installation: without arguments it opens the terminal prompt,
+`powershell -File scripts/build_exe.ps1` (after `pip install -e ".[dev]"`) builds
+**`dist\github-automation-cli.exe`**, which needs no Python installation: without arguments it opens the terminal prompt,
 and `github-automation-cli.exe help` lists the commands.
 
 Put the `.exe` in its own folder with a `.env` (copy [`.env.example`](.env.example) and fill in
 your AI key). It also needs [Git](https://git-scm.com/downloads) and the [GitHub CLI](https://cli.github.com). The app reads `.env` from the folder of the `.exe` and writes
 `logs\`, `reports\` and `jobs.json` there. Windows SmartScreen may warn because the files are not signed.
-To build it yourself: `pip install -e ".[dev]"`, then `powershell -File scripts/build_exe.ps1`.
 
 ## Install
 
@@ -101,9 +100,22 @@ Requirements: Python 3.10 or newer, Git, the [GitHub CLI](https://cli.github.com
 and optionally an AI key: a free [Groq](https://console.groq.com/keys) or [Gemini](https://aistudio.google.com/apikey) API key for
 the AI features.
 
+**To use it** (no clone needed), with [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
 ```bash
-git clone https://github.com/huzaifaakhtar7/GitHub-Automations.git
-cd GitHub-Automations
+gh auth login
+uv tool install git+https://github.com/ahmedxali84/Github-Automation
+uv tool update-shell              # then open a new terminal and run gitauto in any project folder
+```
+
+Update with `uv tool upgrade github-automation-engine`, remove with `uv tool uninstall github-automation-engine`.
+Installed this way, `.env`, `logs/`, `reports/` and `jobs.json` are in the `.gitauto` folder of your home directory.
+
+**To work on the code**, clone it:
+
+```bash
+git clone https://github.com/ahmedxali84/Github-Automation.git
+cd Github-Automation
 python -m venv .venv
 .venv\Scripts\activate            # Windows
 source .venv/bin/activate         # macOS / Linux
@@ -297,6 +309,7 @@ gitauto pull                         # latest changes; in a folder without a pro
 gitauto invite ali sara -p push      # invite collaborators (pull / triage / push / maintain / admin)
 gitauto team                         # collaborators and pending invitations
 gitauto link owner/repo              # connect this folder to an existing repository
+gitauto unlink                       # disconnect it again; files, commits and the online repository stay
 gitauto status
 gitauto create_issue "Fix login"     # every other command works too, without owner and repo
 gitauto commands                     # the full list

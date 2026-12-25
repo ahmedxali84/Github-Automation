@@ -318,3 +318,18 @@ async def test_repo_count_is_complete_and_shown_even_if_the_ai_stops(project, gi
     assert tool_results(session)[0].startswith("45 items. Per owner: me: 45 (0 private)")
     out = capsys.readouterr().out
     assert "45 found" in out and "r44" in out
+
+
+async def test_unlink_asks_first_by_ai_and_typed(project, github, answer):  # noqa: F811
+    await published(project)
+    answer("n")
+    await scripted(calls("unlink")).handle("disconnect karo")
+    assert here.current_folder().linked
+    github.add_repo("other")
+    answer("y", "y")
+    session = scripted(calls("unlink"), calls("link", repo="me/other"), says("ok"))
+    await session.handle("disconnect karke other se jordo")
+    assert here.current_folder().repo == "other"
+    answer("y")
+    assert await chat.run_typed(session, "/unlink")
+    assert here.current_folder().remote is None

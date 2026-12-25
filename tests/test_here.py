@@ -118,6 +118,23 @@ async def test_unconnected_folder_and_link(project, github):
     assert here.current_folder().linked
 
 
+async def test_unlink_keeps_the_work_and_allows_another_repository(project, github):
+    await published(project)
+    github.add_repo("other")
+    with pytest.raises(here.HereError, match="gitauto unlink"):
+        await here.dispatch(["link", "me/other"])
+    commit = sh(project, "rev-parse", "HEAD")
+    await here.dispatch(["unlink"])
+    assert here.current_folder().remote is None and "app" in github.repos
+    assert sh(project, "rev-parse", "HEAD") == commit and (project / "app.py").exists()
+    with pytest.raises(here.HereError, match="not connected"):
+        await here.dispatch(["unlink"])
+    other = bare(project, "other")
+    await here.dispatch(["link", "me/other"])
+    await here.dispatch(["push"])
+    assert sh(other, "rev-parse", "main") == commit
+
+
 async def test_menu_runs_commands_and_survives_errors(project, github, monkeypatch, capsys):
     answers = iter(["4", "99", "3", "ali", "nonsense", "8", "0"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))

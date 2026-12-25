@@ -4,7 +4,7 @@ Eight short scenes show the agent, the AI features and the safety checks on one 
 `gae-test-demo-app`. Every command below was rehearsed on real GitHub on 2026-12-18 (see
 [Rehearsal](#rehearsal-2026-12-18)); the expected results are what that run printed.
 
-The commands use the owner `huzaifaakhtar7`. If you present from another account, replace it everywhere.
+The commands use the owner `ahmedxali84`. If you present from another account, replace it everywhere.
 Use only repositories named `gae-test-demo-*`.
 
 ## Who presents what
@@ -26,18 +26,18 @@ Planned total: about 9 minutes. The commands themselves took 3–24 s per scene 
 
 ## Setup checklist (before class)
 
-- [ ] Laptop with the project installed (`pip install -e ".[dev]"`) **or** `github-automation-cli.exe` from the
-      [v1.0.0 release](https://github.com/huzaifaakhtar7/GitHub-Automations/releases/tag/v1.0.0) in one folder.
+- [ ] Laptop with the project installed (`pip install -e ".[dev]"`) **or** `github-automation-cli.exe` built with
+      `powershell -File scripts/build_exe.ps1`, in one folder.
       With the `.exe`, replace `python main.py` by `github-automation-cli.exe` and `python -m src.entry "…"` by
       typing the sentence in its prompt (`github-automation-cli.exe` without arguments, built from this version).
 - [ ] `.env` has a `GROQ_API_KEY` or `GEMINI_API_KEY`.
 - [ ] Logged in: `python main.py auth_status` shows your login and the scopes `delete_repo`, `repo`, `workflow`.
       If not: `gh auth login -s delete_repo,workflow` and approve it in the browser.
 - [ ] Internet works (GitHub and console.groq.com); the Groq free tier has requests left today.
-- [ ] No leftover demo repository: `python main.py get_repo huzaifaakhtar7 gae-test-demo-app` must say 404.
+- [ ] No leftover demo repository: `python main.py get_repo ahmedxali84 gae-test-demo-app` must say 404.
       If it exists, run the [cleanup](#cleanup) first.
 - [ ] Terminal open in the project folder, font size large.
-- [ ] Browser tab on `https://github.com/huzaifaakhtar7?tab=repositories` to show results.
+- [ ] Browser tab on `https://github.com/ahmedxali84?tab=repositories` to show results.
 
 ## Scene 1 – One request builds a repository (Huzaifa)
 
@@ -52,7 +52,7 @@ Expected:
 - The plan shows 2 steps: `create_repo(name=gae-test-demo-app, …, gitignore_template=Python, license_template=mit,
   readme_prompt=…)` and `add_workflow(…, template=python-ci)`. Type `y` (review 1).
 - A preview of the README prompt appears (review 2). Type `y`.
-- `✅ Step 1: create_repo https://github.com/huzaifaakhtar7/gae-test-demo-app` and
+- `✅ Step 1: create_repo https://github.com/ahmedxali84/gae-test-demo-app` and
   `✅ Step 2: add_workflow .github/workflows/python-ci.yml` (rehearsal: 19 s).
 - On GitHub: `README.md` (AI-written, about 3,000 characters), `.gitignore`, `LICENSE`, `.github/workflows/`.
 
@@ -61,8 +61,8 @@ Expected:
 Say: "Every write is read back from GitHub; here we protect main and read the rule back."
 
 ```bash
-python main.py protect_branch huzaifaakhtar7 gae-test-demo-app main require_pr_reviews=1
-python main.py get_branch_protection huzaifaakhtar7 gae-test-demo-app main
+python main.py protect_branch ahmedxali84 gae-test-demo-app main require_pr_reviews=1
+python main.py get_branch_protection ahmedxali84 gae-test-demo-app main
 ```
 
 Expected: `"protected": true`, `"required_approving_review_count": 1`, `"enforce_admins": false` (5 s).
@@ -70,7 +70,7 @@ Expected: `"protected": true`, `"required_approving_review_count": 1`, `"enforce
 Then start the CI failure for scene 6 (it needs about a minute to run):
 
 ```bash
-python main.py upload_file huzaifaakhtar7 gae-test-demo-app docs/demo/test_temperature.py repo_path=test_temperature.py message="test: boiling point"
+python main.py upload_file ahmedxali84 gae-test-demo-app docs/demo/test_temperature.py repo_path=test_temperature.py message="test: boiling point"
 ```
 
 Expected: `"action": "created"` (6 s). The test expects 100 °C = 211 °F, so the python-ci run fails.
@@ -80,7 +80,7 @@ Expected: `"action": "created"` (6 s). The test expects 100 °C = 211 °F, so th
 Say: "A user's one-line complaint becomes a proper bug report. The AI only drafts; I decide."
 
 ```bash
-python main.py draft_issue huzaifaakhtar7 gae-test-demo-app "converting -40 should give -40 in both units but the tool prints something else"
+python main.py draft_issue ahmedxali84 gae-test-demo-app "converting -40 should give -40 in both units but the tool prints something else"
 ```
 
 
@@ -92,16 +92,16 @@ labels, then `Run create_issue with this result? Type YES`. Type `YES` → issue
 Say: "The AI reads the real diff: first it writes the pull request, then it reviews it."
 
 ```bash
-python main.py create_branch huzaifaakhtar7 gae-test-demo-app feature/converter
-python main.py upload_file huzaifaakhtar7 gae-test-demo-app docs/demo/converter.py repo_path=converter.py branch=feature/converter message="feat: add the converter"
-python main.py draft_pr_description huzaifaakhtar7 gae-test-demo-app feature/converter
+python main.py create_branch ahmedxali84 gae-test-demo-app feature/converter
+python main.py upload_file ahmedxali84 gae-test-demo-app docs/demo/converter.py repo_path=converter.py branch=feature/converter message="feat: add the converter"
+python main.py draft_pr_description ahmedxali84 gae-test-demo-app feature/converter
 ```
 
 Type `YES` → pull request #2, titled like *feat: add temperature converter module* (branch and upload 7 s, draft
 and pull request 7 s).
 
 ```bash
-python main.py review_pr huzaifaakhtar7 gae-test-demo-app 2
+python main.py review_pr ahmedxali84 gae-test-demo-app 2
 ```
 
 Expected: findings such as missing argument validation and unknown units; type `YES` → posted as a review
@@ -110,7 +110,7 @@ Expected: findings such as missing argument validation and unknown units; type `
 ## Scene 5 – Release with AI notes (Huzaifa)
 
 ```bash
-python main.py draft_changelog huzaifaakhtar7 gae-test-demo-app
+python main.py draft_changelog ahmedxali84 gae-test-demo-app
 ```
 
 Expected: commits grouped into Features / Fixes / Docs / Other, `"suggested_version": "v0.1.0"` (no earlier
@@ -120,8 +120,8 @@ release), release notes, then `Run create_release with this result? Type YES`. T
 ## Scene 6 – A CI failure explained by AI (Ahmed)
 
 ```bash
-python main.py list_workflow_runs huzaifaakhtar7 gae-test-demo-app status=failure limit=1
-python main.py explain_failure huzaifaakhtar7 gae-test-demo-app <id from the first command>
+python main.py list_workflow_runs ahmedxali84 gae-test-demo-app status=failure limit=1
+python main.py explain_failure ahmedxali84 gae-test-demo-app <id from the first command>
 ```
 
 
@@ -143,10 +143,10 @@ Expected: `"status": "would change"`, `"detail": "create 5, update 0"`, and `�
 ## Scene 8 – Safety: deleting needs YES (Tazmeen)
 
 ```bash
-python main.py delete_repo huzaifaakhtar7 gae-test-demo-app
+python main.py delete_repo ahmedxali84 gae-test-demo-app
 ```
 
-Expected: `⚠️ Delete the repository huzaifaakhtar7/gae-test-demo-app permanently. Type YES to confirm:` – type
+Expected: `⚠️ Delete the repository ahmedxali84/gae-test-demo-app permanently. Type YES to confirm:` – type
 `no` → `🚫 Cancelled.`
 
 ```bash
@@ -157,10 +157,10 @@ Expected: the plan itself names the target; approve with `y`; at `Type 'YES' to 
 `Not done: 1. delete_repo (cancelled: not confirmed)`. The LLM can never confirm by itself.
 
 ```bash
-python main.py delete_branch huzaifaakhtar7 gae-test-demo-app main
+python main.py delete_branch ahmedxali84 gae-test-demo-app main
 ```
 
-Type `YES` → `❌ Error: 'main' is the default branch of huzaifaakhtar7/gae-test-demo-app and cannot be deleted`.
+Type `YES` → `❌ Error: 'main' is the default branch of ahmedxali84/gae-test-demo-app and cannot be deleted`.
 (The command asks first and then checks; the default branch is refused even after `YES`.)
 
 Close with the evaluation (Ahmed): "On 30 tasks with real Groq calls against an in-memory GitHub, the agent and a
@@ -171,7 +171,7 @@ run." ([EVALUATION.md](EVALUATION.md))
 
 - **Groq fails or the daily limit is reached:** skip the AI parts and show the dry runs instead:
   `python main.py create_repo gae-test-demo-app gitignore_template=Python license_template=mit --dry-run`,
-  `python main.py delete_repo huzaifaakhtar7 gae-test-demo-app --dry-run`, scenes 2, 7 and 8 work without Groq.
+  `python main.py delete_repo ahmedxali84 gae-test-demo-app --dry-run`, scenes 2, 7 and 8 work without Groq.
   Show the saved AI texts in `eval/results/texts/` (README, issue) as examples.
 - **No internet:** run `python -m pytest -q` (the whole suite, against the in-memory GitHub, no network) and show
   the charts in [docs/eval](eval/).
@@ -181,7 +181,7 @@ run." ([EVALUATION.md](EVALUATION.md))
 ## Cleanup
 
 ```bash
-python main.py delete_repo huzaifaakhtar7 gae-test-demo-app          # type YES
+python main.py delete_repo ahmedxali84 gae-test-demo-app          # type YES
 python main.py list_repos limit=100                                   # no gae-test-* left
 ```
 

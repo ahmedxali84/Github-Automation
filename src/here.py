@@ -49,7 +49,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 """
-LOCAL_COMMANDS = {"status", "push", "pull", "clone", "link", "invite", "team", "menu"}
+LOCAL_COMMANDS = {"status", "push", "pull", "clone", "link", "unlink", "invite", "team", "menu"}
 PERMISSIONS = ["pull", "triage", "push", "maintain", "admin"]
 
 
@@ -234,7 +234,8 @@ async def do_push(args: argparse.Namespace) -> None:
         push_branch(folder)
         return
     if folder.remote:
-        raise HereError(f"This folder's remote is not on GitHub: {folder.remote}")
+        raise HereError(f"This folder's remote is not on GitHub: {folder.remote}. "
+                        "To disconnect it: gitauto unlink")
     await publish(folder, args)
 
 
@@ -330,7 +331,8 @@ async def do_clone(args: argparse.Namespace) -> None:
 async def do_link(args: argparse.Namespace) -> None:
     folder = current_folder()
     if folder.remote:
-        raise HereError(f"This folder is already connected to {folder.remote}")
+        raise HereError(f"This folder is already connected to {folder.remote}. "
+                        "Disconnect it first with: gitauto unlink")
     if too_broad(folder.root):
         raise HereError(f"{folder.root} is not a project folder. 'cd' into your project first.")
     owner, repo = parse_repo(args.repo)
@@ -339,6 +341,17 @@ async def do_link(args: argparse.Namespace) -> None:
         git(folder.root, "init", "-b", info.default_branch)
     git(folder.root, "remote", "add", "origin", repo_url(info.owner, info.name))
     print(f"🔗 Connected {folder.root} to {info.owner}/{info.name}. Use 'gitauto pull' and 'gitauto push' now.")
+
+
+async def do_unlink(args: argparse.Namespace) -> None:
+    """Forget the remote only: files, commits and the repository on GitHub stay."""
+    folder = current_folder()
+    if not folder.remote:
+        raise HereError(f"{folder.root} is not connected to a repository.")
+    git(folder.root, "remote", "remove", "origin")
+    name = f"{folder.owner}/{folder.repo}" if folder.linked else folder.remote
+    print(f"✅ Disconnected {folder.root} from {name}. Your files, commits and the online repository are unchanged.\n"
+          "   Connect another one with 'gitauto link owner/repo', or create a new one with 'gitauto push'.")
 
 
 # ---------------------------------------------------------------------------
@@ -428,6 +441,7 @@ def build_parser() -> argparse.ArgumentParser:
     pull.add_argument("repo", nargs="?", help="owner/repo or link, only for a folder without a project")
     add("clone", do_clone, "Download a repository into this folder").add_argument("repo", help="owner/repo or link")
     add("link", do_link, "Connect this folder to an existing repository").add_argument("repo", help="owner/repo or link")
+    add("unlink", do_unlink, "Disconnect this folder from its repository; nothing is deleted")
     invite = add("invite", do_invite, "Invite collaborators to this folder's repository")
     invite.add_argument("username", nargs="+", help="GitHub username(s)")
     invite.add_argument("-p", "--permission", choices=PERMISSIONS, default="push",
